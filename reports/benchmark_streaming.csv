@@ -1,0 +1,3 @@
+target_rate_eps,events_sent,actual_producer_eps,spark_init_sec,batches_with_data,total_input_rows,total_clicks_in_sink,avg_processed_eps,p95_latency_ms,max_latency_ms,max_microbatch_backlog_rows,dropped_by_watermark
+100.0,3000,100.0,11.9987,4,2964,2964,32.72,29072.0,29072,1238,0
+300.0,6000,300.0,0.1633,2,5640,5937,121.54,24393.0,24393,3708,0

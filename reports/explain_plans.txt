@@ -1,0 +1,125 @@
+=== SCALE S BASELINE (Raw JSON/CSV + SortMergeJoin) ===
+== Physical Plan ==
+*(5) Project [product_id#3091, event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, channel#3092, device#3093, _corrupt_record#3094, event_ts#3125, event_date#3138, category#3074, list_price#3075]
++- *(5) SortMergeJoin [product_id#3091], [product_id#3073], Inner
+   :- *(2) Sort [product_id#3091 ASC NULLS FIRST], false, 0
+   :  +- Exchange hashpartitioning(product_id#3091, 36), ENSURE_REQUIREMENTS, [plan_id=5453]
+   :     +- *(1) Project [event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, product_id#3091, channel#3092, device#3093, _corrupt_record#3094, event_ts#3125, cast(event_ts#3125 as date) AS event_date#3138]
+   :        +- *(1) Project [event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, product_id#3091, channel#3092, device#3093, _corrupt_record#3094, gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#3125]
+   :           +- *(1) Filter (((isnotnull(product_id#3091) AND event_type#3090 IN (view,cart,purchase)) AND (gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))
+   :              +- FileScan json [event_id#3085,user_id#3086,session_id#3087,event_time#3088,ingest_time#3089,event_type#3090,product_id#3091,channel#3092,device#3093,_corrupt_record#3094] Batched: false, DataFilters: [isnotnull(product_id#3091), event_type#3090 IN (view,cart,purchase), (gettimestamp(event_time#30..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_S/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+   +- *(4) Sort [product_id#3073 ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(product_id#3073, 36), ENSURE_REQUIREMENTS, [plan_id=5461]
+         +- *(3) Filter isnotnull(product_id#3073)
+            +- FileScan csv [product_id#3073,category#3074,list_price#3075] Batched: false, DataFilters: [isnotnull(product_id#3073)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_S/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+
+
+=== SCALE S OPTIMIZED (Parquet Partition Pruning + Broadcast Join) ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=true
++- == Final Plan ==
+   *(2) Project [product_id#3686, event_id#3680, user_id#3681, session_id#3682, event_time#3683, ingest_time#3684, event_type#3685, channel#3687, device#3688, event_ts#3689, ingest_ts#3690, delay_sec#3693L, is_late#3694, event_date#3695, category#3671, list_price#3672]
+   +- *(2) BroadcastHashJoin [product_id#3686], [product_id#3670], Inner, BuildRight, false
+      :- *(2) Filter isnotnull(product_id#3686)
+      :  +- *(2) ColumnarToRow
+      :     +- FileScan parquet [event_id#3680,user_id#3681,session_id#3682,event_time#3683,ingest_time#3684,event_type#3685,product_id#3686,channel#3687,device#3688,event_ts#3689,ingest_ts#3690,delay_sec#3693L,is_late#3694,event_date#3695] Batched: true, DataFilters: [isnotnull(product_id#3686)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [isnotnull(event_date#3695), (event_date#3695 >= 2026-02-01), (event_date#3695 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastQueryStage 0
+         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=6477]
+            +- *(1) Filter isnotnull(product_id#3670)
+               +- *(1) ColumnarToRow
+                  +- FileScan parquet [product_id#3670,category#3671,list_price#3672] Batched: true, DataFilters: [isnotnull(product_id#3670)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
++- == Initial Plan ==
+   Project [product_id#3686, event_id#3680, user_id#3681, session_id#3682, event_time#3683, ingest_time#3684, event_type#3685, channel#3687, device#3688, event_ts#3689, ingest_ts#3690, delay_sec#3693L, is_late#3694, event_date#3695, category#3671, list_price#3672]
+   +- BroadcastHashJoin [product_id#3686], [product_id#3670], Inner, BuildRight, false
+      :- Filter isnotnull(product_id#3686)
+      :  +- FileScan parquet [event_id#3680,user_id#3681,session_id#3682,event_time#3683,ingest_time#3684,event_type#3685,product_id#3686,channel#3687,device#3688,event_ts#3689,ingest_ts#3690,delay_sec#3693L,is_late#3694,event_date#3695] Batched: true, DataFilters: [isnotnull(product_id#3686)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [isnotnull(event_date#3695), (event_date#3695 >= 2026-02-01), (event_date#3695 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=6463]
+         +- Filter isnotnull(product_id#3670)
+            +- FileScan parquet [product_id#3670,category#3671,list_price#3672] Batched: true, DataFilters: [isnotnull(product_id#3670)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+
+
+=== SCALE M BASELINE (Raw JSON/CSV + SortMergeJoin) ===
+== Physical Plan ==
+*(5) Project [product_id#10503, event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, channel#10504, device#10505, _corrupt_record#10506, event_ts#10537, event_date#10550, category#10486, list_price#10487]
++- *(5) SortMergeJoin [product_id#10503], [product_id#10485], Inner
+   :- *(2) Sort [product_id#10503 ASC NULLS FIRST], false, 0
+   :  +- Exchange hashpartitioning(product_id#10503, 36), ENSURE_REQUIREMENTS, [plan_id=13690]
+   :     +- *(1) Project [event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, product_id#10503, channel#10504, device#10505, _corrupt_record#10506, event_ts#10537, cast(event_ts#10537 as date) AS event_date#10550]
+   :        +- *(1) Project [event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, product_id#10503, channel#10504, device#10505, _corrupt_record#10506, gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#10537]
+   :           +- *(1) Filter (((isnotnull(product_id#10503) AND event_type#10502 IN (view,cart,purchase)) AND (gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))
+   :              +- FileScan json [event_id#10497,user_id#10498,session_id#10499,event_time#10500,ingest_time#10501,event_type#10502,product_id#10503,channel#10504,device#10505,_corrupt_record#10506] Batched: false, DataFilters: [isnotnull(product_id#10503), event_type#10502 IN (view,cart,purchase), (gettimestamp(event_time#..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_M/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+   +- *(4) Sort [product_id#10485 ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(product_id#10485, 36), ENSURE_REQUIREMENTS, [plan_id=13698]
+         +- *(3) Filter isnotnull(product_id#10485)
+            +- FileScan csv [product_id#10485,category#10486,list_price#10487] Batched: false, DataFilters: [isnotnull(product_id#10485)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_M/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+
+
+=== SCALE M OPTIMIZED (Parquet Partition Pruning + Broadcast Join) ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=true
++- == Final Plan ==
+   *(2) Project [product_id#11098, event_id#11092, user_id#11093, session_id#11094, event_time#11095, ingest_time#11096, event_type#11097, channel#11099, device#11100, event_ts#11101, ingest_ts#11102, delay_sec#11105L, is_late#11106, event_date#11107, category#11083, list_price#11084]
+   +- *(2) BroadcastHashJoin [product_id#11098], [product_id#11082], Inner, BuildRight, false
+      :- *(2) Filter isnotnull(product_id#11098)
+      :  +- *(2) ColumnarToRow
+      :     +- FileScan parquet [event_id#11092,user_id#11093,session_id#11094,event_time#11095,ingest_time#11096,event_type#11097,product_id#11098,channel#11099,device#11100,event_ts#11101,ingest_ts#11102,delay_sec#11105L,is_late#11106,event_date#11107] Batched: true, DataFilters: [isnotnull(product_id#11098)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [isnotnull(event_date#11107), (event_date#11107 >= 2026-02-01), (event_date#11107 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastQueryStage 0
+         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=14714]
+            +- *(1) Filter isnotnull(product_id#11082)
+               +- *(1) ColumnarToRow
+                  +- FileScan parquet [product_id#11082,category#11083,list_price#11084] Batched: true, DataFilters: [isnotnull(product_id#11082)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
++- == Initial Plan ==
+   Project [product_id#11098, event_id#11092, user_id#11093, session_id#11094, event_time#11095, ingest_time#11096, event_type#11097, channel#11099, device#11100, event_ts#11101, ingest_ts#11102, delay_sec#11105L, is_late#11106, event_date#11107, category#11083, list_price#11084]
+   +- BroadcastHashJoin [product_id#11098], [product_id#11082], Inner, BuildRight, false
+      :- Filter isnotnull(product_id#11098)
+      :  +- FileScan parquet [event_id#11092,user_id#11093,session_id#11094,event_time#11095,ingest_time#11096,event_type#11097,product_id#11098,channel#11099,device#11100,event_ts#11101,ingest_ts#11102,delay_sec#11105L,is_late#11106,event_date#11107] Batched: true, DataFilters: [isnotnull(product_id#11098)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [isnotnull(event_date#11107), (event_date#11107 >= 2026-02-01), (event_date#11107 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=14700]
+         +- Filter isnotnull(product_id#11082)
+            +- FileScan parquet [product_id#11082,category#11083,list_price#11084] Batched: true, DataFilters: [isnotnull(product_id#11082)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+
+
+=== SCALE L BASELINE (Raw JSON/CSV + SortMergeJoin) ===
+== Physical Plan ==
+*(5) Project [product_id#14964, event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, channel#14965, device#14966, _corrupt_record#14967, event_ts#14998, event_date#15011, category#14947, list_price#14948]
++- *(5) SortMergeJoin [product_id#14964], [product_id#14946], Inner
+   :- *(2) Sort [product_id#14964 ASC NULLS FIRST], false, 0
+   :  +- Exchange hashpartitioning(product_id#14964, 36), ENSURE_REQUIREMENTS, [plan_id=21051]
+   :     +- *(1) Project [event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, product_id#14964, channel#14965, device#14966, _corrupt_record#14967, event_ts#14998, cast(event_ts#14998 as date) AS event_date#15011]
+   :        +- *(1) Project [event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, product_id#14964, channel#14965, device#14966, _corrupt_record#14967, gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#14998]
+   :           +- *(1) Filter (((isnotnull(product_id#14964) AND event_type#14963 IN (view,cart,purchase)) AND (gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))
+   :              +- FileScan json [event_id#14958,user_id#14959,session_id#14960,event_time#14961,ingest_time#14962,event_type#14963,product_id#14964,channel#14965,device#14966,_corrupt_record#14967] Batched: false, DataFilters: [isnotnull(product_id#14964), event_type#14963 IN (view,cart,purchase), (gettimestamp(event_time#..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_L/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+   +- *(4) Sort [product_id#14946 ASC NULLS FIRST], false, 0
+      +- Exchange hashpartitioning(product_id#14946, 36), ENSURE_REQUIREMENTS, [plan_id=21059]
+         +- *(3) Filter isnotnull(product_id#14946)
+            +- FileScan csv [product_id#14946,category#14947,list_price#14948] Batched: false, DataFilters: [isnotnull(product_id#14946)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_L/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+
+
+=== SCALE L OPTIMIZED (Parquet Partition Pruning + Broadcast Join) ===
+== Physical Plan ==
+AdaptiveSparkPlan isFinalPlan=true
++- == Final Plan ==
+   *(2) Project [product_id#15559, event_id#15553, user_id#15554, session_id#15555, event_time#15556, ingest_time#15557, event_type#15558, channel#15560, device#15561, event_ts#15562, ingest_ts#15563, delay_sec#15566L, is_late#15567, event_date#15568, category#15544, list_price#15545]
+   +- *(2) BroadcastHashJoin [product_id#15559], [product_id#15543], Inner, BuildRight, false
+      :- *(2) Filter isnotnull(product_id#15559)
+      :  +- *(2) ColumnarToRow
+      :     +- FileScan parquet [event_id#15553,user_id#15554,session_id#15555,event_time#15556,ingest_time#15557,event_type#15558,product_id#15559,channel#15560,device#15561,event_ts#15562,ingest_ts#15563,delay_sec#15566L,is_late#15567,event_date#15568] Batched: true, DataFilters: [isnotnull(product_id#15559)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [isnotnull(event_date#15568), (event_date#15568 >= 2026-02-01), (event_date#15568 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastQueryStage 0
+         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=22075]
+            +- *(1) Filter isnotnull(product_id#15543)
+               +- *(1) ColumnarToRow
+                  +- FileScan parquet [product_id#15543,category#15544,list_price#15545] Batched: true, DataFilters: [isnotnull(product_id#15543)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
++- == Initial Plan ==
+   Project [product_id#15559, event_id#15553, user_id#15554, session_id#15555, event_time#15556, ingest_time#15557, event_type#15558, channel#15560, device#15561, event_ts#15562, ingest_ts#15563, delay_sec#15566L, is_late#15567, event_date#15568, category#15544, list_price#15545]
+   +- BroadcastHashJoin [product_id#15559], [product_id#15543], Inner, BuildRight, false
+      :- Filter isnotnull(product_id#15559)
+      :  +- FileScan parquet [event_id#15553,user_id#15554,session_id#15555,event_time#15556,ingest_time#15557,event_type#15558,product_id#15559,channel#15560,device#15561,event_ts#15562,ingest_ts#15563,delay_sec#15566L,is_late#15567,event_date#15568] Batched: true, DataFilters: [isnotnull(product_id#15559)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [isnotnull(event_date#15568), (event_date#15568 >= 2026-02-01), (event_date#15568 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...
+      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=22061]
+         +- Filter isnotnull(product_id#15543)
+            +- FileScan parquet [product_id#15543,category#15544,list_price#15545] Batched: true, DataFilters: [isnotnull(product_id#15543)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>
+
+

@@ -17,11 +17,17 @@ import argparse
 import csv
 import json
 import shutil
+import sys
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+# Tự động thêm thư mục gốc dự án vào sys.path khi chạy trực tiếp `python generator/generate_data.py`
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 import numpy as np
 
@@ -263,6 +269,8 @@ def generate_dataset(
     start_epoch = int(datetime(start_d.year, start_d.month, start_d.day, tzinfo=timezone.utc).timestamp())
     day_lookup = _build_day_lookup(start_d, total_days)
 
+    # Mô phỏng các đợt Sale lớn: gán trọng số lưu lượng 3.0 cho ngày Sale vs 1.0 cho ngày thường
+    # rồi chuẩn hóa thành phân phối xác suất rời rạc day_probs.
     sale_days = _compute_sale_days(total_days)
     sale_day_set = set(sale_days)
     day_weights = np.array([3.0 if d in sale_day_set else 1.0 for d in range(total_days)], dtype=np.float64)
@@ -322,6 +330,8 @@ def generate_dataset(
     orders_quarantine_counts: Dict[str, int] = defaultdict(int)
     orders_status_counts: Dict[str, int] = defaultdict(int)
 
+    # Bộ đếm độc lập cho từng loại bản ghi; cộng doanh thu bằng đơn vị nguyên `cents` (nhân 100)
+    # để tránh tuyệt đối sai số làm tròn dấu phẩy động khi đối chứng với F03 DECIMAL(18, 2).
     net_revenue_cents_total = 0
     rev_cents_by_channel: Dict[str, int] = defaultdict(int)
     rev_cents_by_category: Dict[str, int] = defaultdict(int)

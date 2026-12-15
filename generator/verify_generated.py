@@ -6,9 +6,15 @@ Script kiểm tra độc lập dữ liệu sinh ra (không dùng chung bộ đ�
 import argparse
 import csv
 import json
+import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+
+# Tự động thêm thư mục gốc dự án vào sys.path khi chạy trực tiếp `python generator/verify_generated.py`
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 from src.common.config_loader import PROJECT_ROOT, load_config
 

@@ -15,9 +15,11 @@ checkpoints/
 *.parquet
 !data_sample/**/*.parquet
 
-# IDE & OS
+# IDE & OS & Office backup/lock files
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 *.log
+*.wbk
+~$*

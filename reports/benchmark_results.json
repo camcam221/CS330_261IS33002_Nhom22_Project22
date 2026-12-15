@@ -1,0 +1,307 @@
+{
+  "machine_specs": {
+    "os": "Windows 10",
+    "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "logical_cores": 18,
+    "ram_gb": 31.61,
+    "python_version": "3.11.9",
+    "execution_note": "Chay mo phong don may (local[*] Spark + Local Data Lake), khong phai cum phan tan da node chiu loi that."
+  },
+  "repeats_per_config": 3,
+  "batch_benchmarks": [
+    {
+      "scale": "S",
+      "clicks_total": 1000000,
+      "clicks_clean": 978000,
+      "order_items_total": 41787,
+      "net_revenue_completed": 4941708.77,
+      "storage": {
+        "raw_mb": 221.876,
+        "raw_gb": 0.2167,
+        "raw_files": 13,
+        "clean_parquet_mb": 48.336,
+        "clean_parquet_gb": 0.0472,
+        "clean_parquet_files": 181,
+        "compression_ratio": 4.59
+      },
+      "etl_f01_proc_sec": 38.527,
+      "etl_f02_04_proc_sec": 19.756,
+      "f01_gt_match": {
+        "clicks_total_match": true,
+        "clicks_clean_match": true,
+        "clicks_quarantine_match": true,
+        "clicks_dup_match": true,
+        "clicks_late_gt_60s_match": true,
+        "orders_total_match": true,
+        "orders_clean_match": true,
+        "orders_quarantine_match": true,
+        "orders_dup_match": true
+      },
+      "f02_04_gt_match": {
+        "total_revenue_exact_match": true,
+        "spark_total_usd": 4941708.77,
+        "ground_truth_total_usd": 4941708.77,
+        "by_channel_exact_match": true,
+        "by_category_exact_match": true,
+        "funnel_views_match": true,
+        "funnel_carts_match": true,
+        "funnel_purchases_match": true
+      },
+      "baseline": {
+        "runs": [
+          {
+            "init_sec": 0.2581,
+            "proc_sec": 5.0234
+          },
+          {
+            "init_sec": 0.2099,
+            "proc_sec": 4.3687
+          },
+          {
+            "init_sec": 0.2106,
+            "proc_sec": 4.2534
+          }
+        ],
+        "median_init_sec": 0.2106,
+        "median_proc_sec": 4.3687,
+        "throughput_records_per_sec": 228901.0,
+        "explain_summary": "== Physical Plan ==\n*(5) Project [product_id#3091, event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, channel#3092, device#3093, _corrupt_record#3094, event_ts#3125, event_date#3138, category#3074, list_price#3075]\n+- *(5) SortMergeJoin [product_id#3091], [product_id#3073], Inner\n   :- *(2) Sort [product_id#3091 ASC NULLS FIRST], false, 0\n   :  +- Exchange hashpartitioning(product_id#3091, 36), ENSURE_REQUIREMENTS, [plan_id=5453]\n   :     +- *(1) Project [event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, product_id#3091, channel#3092, device#3093, _corrupt_record#3094, event_ts#3125, cast(event_ts#3125 as date) AS event_date#3138]\n   :        +- *(1) Project [event_id#3085, user_id#3086, session_id#3087, event_time#3088, ingest_time#3089, event_type#3090, product_id#3091, channel#3092, device#3093, _corrupt_record#3094, gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#3125]\n   :           +- *(1) Filter (((isnotnull(product_id#3091) AND event_type#3090 IN (view,cart,purchase)) AND (gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#3088, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))\n   :              +- FileScan json [event_id#3085,user_id#3086,session_id#3087,event_time#3088,ingest_time#3089,event_type#3090,product_id#3091,channel#3092,device#3093,_corrupt_record#3094] Batched: false, DataFilters: [isnotnull(product_id#3091), event_type#3090 IN (view,cart,purchase), (gettimestamp(event_time#30..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_S/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n   +- *(4) Sort [product_id#3073 ASC NULLS FIRST], false, 0\n      +- Exchange hashpartitioning(product_id#3073, 36), ENSURE_REQUIREMENTS, [plan_id=5461]\n         +- *(3) Filter isnotnull(product_id#3073)\n            +- FileScan csv [product_id#3073,category#3074,list_price#3075] Batched: false, DataFilters: [isnotnull(product_id#3073)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_S/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "optimized": {
+        "runs": [
+          {
+            "init_sec": 0.1984,
+            "proc_sec": 2.7813
+          },
+          {
+            "init_sec": 0.1832,
+            "proc_sec": 2.2861
+          },
+          {
+            "init_sec": 0.15,
+            "proc_sec": 1.8769
+          }
+        ],
+        "median_init_sec": 0.1832,
+        "median_proc_sec": 2.2861,
+        "throughput_records_per_sec": 437426.2,
+        "partitions": 15,
+        "explain_summary": "== Physical Plan ==\nAdaptiveSparkPlan isFinalPlan=true\n+- == Final Plan ==\n   *(2) Project [product_id#3686, event_id#3680, user_id#3681, session_id#3682, event_time#3683, ingest_time#3684, event_type#3685, channel#3687, device#3688, event_ts#3689, ingest_ts#3690, delay_sec#3693L, is_late#3694, event_date#3695, category#3671, list_price#3672]\n   +- *(2) BroadcastHashJoin [product_id#3686], [product_id#3670], Inner, BuildRight, false\n      :- *(2) Filter isnotnull(product_id#3686)\n      :  +- *(2) ColumnarToRow\n      :     +- FileScan parquet [event_id#3680,user_id#3681,session_id#3682,event_time#3683,ingest_time#3684,event_type#3685,product_id#3686,channel#3687,device#3688,event_ts#3689,ingest_ts#3690,delay_sec#3693L,is_late#3694,event_date#3695] Batched: true, DataFilters: [isnotnull(product_id#3686)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [isnotnull(event_date#3695), (event_date#3695 >= 2026-02-01), (event_date#3695 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastQueryStage 0\n         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=6477]\n            +- *(1) Filter isnotnull(product_id#3670)\n               +- *(1) ColumnarToRow\n                  +- FileScan parquet [product_id#3670,category#3671,list_price#3672] Batched: true, DataFilters: [isnotnull(product_id#3670)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n+- == Initial Plan ==\n   Project [product_id#3686, event_id#3680, user_id#3681, session_id#3682, event_time#3683, ingest_time#3684, event_type#3685, channel#3687, device#3688, event_ts#3689, ingest_ts#3690, delay_sec#3693L, is_late#3694, event_date#3695, category#3671, list_price#3672]\n   +- BroadcastHashJoin [product_id#3686], [product_id#3670], Inner, BuildRight, false\n      :- Filter isnotnull(product_id#3686)\n      :  +- FileScan parquet [event_id#3680,user_id#3681,session_id#3682,event_time#3683,ingest_time#3684,event_type#3685,product_id#3686,channel#3687,device#3688,event_ts#3689,ingest_ts#3690,delay_sec#3693L,is_late#3694,event_date#3695] Batched: true, DataFilters: [isnotnull(product_id#3686)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [isnotnull(event_date#3695), (event_date#3695 >= 2026-02-01), (event_date#3695 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=6463]\n         +- Filter isnotnull(product_id#3670)\n            +- FileScan parquet [product_id#3670,category#3671,list_price#3672] Batched: true, DataFilters: [isnotnull(product_id#3670)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_S/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "ineffective_optimization": {
+        "runs": [
+          {
+            "init_sec": 0.1249,
+            "proc_sec": 6.9326
+          },
+          {
+            "init_sec": 0.1325,
+            "proc_sec": 7.0204
+          },
+          {
+            "init_sec": 0.1172,
+            "proc_sec": 7.1374
+          }
+        ],
+        "median_proc_sec": 7.0204,
+        "median_init_sec": 0.1249,
+        "partitions": 256
+      },
+      "speedup_x": 1.91
+    },
+    {
+      "scale": "M",
+      "clicks_total": 5000000,
+      "clicks_clean": 4890000,
+      "order_items_total": 211342,
+      "net_revenue_completed": 24107168.92,
+      "storage": {
+        "raw_mb": 1109.546,
+        "raw_gb": 1.0835,
+        "raw_files": 43,
+        "clean_parquet_mb": 236.847,
+        "clean_parquet_gb": 0.2313,
+        "clean_parquet_files": 181,
+        "compression_ratio": 4.68
+      },
+      "etl_f01_proc_sec": 41.422,
+      "etl_f02_04_proc_sec": 27.743,
+      "f01_gt_match": {
+        "clicks_total_match": true,
+        "clicks_clean_match": true,
+        "clicks_quarantine_match": true,
+        "clicks_dup_match": true,
+        "clicks_late_gt_60s_match": true,
+        "orders_total_match": true,
+        "orders_clean_match": true,
+        "orders_quarantine_match": true,
+        "orders_dup_match": true
+      },
+      "f02_04_gt_match": {
+        "total_revenue_exact_match": true,
+        "spark_total_usd": 24107168.92,
+        "ground_truth_total_usd": 24107168.92,
+        "by_channel_exact_match": true,
+        "by_category_exact_match": true,
+        "funnel_views_match": true,
+        "funnel_carts_match": true,
+        "funnel_purchases_match": true
+      },
+      "baseline": {
+        "runs": [
+          {
+            "init_sec": 0.1462,
+            "proc_sec": 5.9955
+          },
+          {
+            "init_sec": 0.1021,
+            "proc_sec": 6.0452
+          },
+          {
+            "init_sec": 0.1157,
+            "proc_sec": 5.9562
+          }
+        ],
+        "median_init_sec": 0.1157,
+        "median_proc_sec": 5.9955,
+        "throughput_records_per_sec": 833958.8,
+        "explain_summary": "== Physical Plan ==\n*(5) Project [product_id#10503, event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, channel#10504, device#10505, _corrupt_record#10506, event_ts#10537, event_date#10550, category#10486, list_price#10487]\n+- *(5) SortMergeJoin [product_id#10503], [product_id#10485], Inner\n   :- *(2) Sort [product_id#10503 ASC NULLS FIRST], false, 0\n   :  +- Exchange hashpartitioning(product_id#10503, 36), ENSURE_REQUIREMENTS, [plan_id=13690]\n   :     +- *(1) Project [event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, product_id#10503, channel#10504, device#10505, _corrupt_record#10506, event_ts#10537, cast(event_ts#10537 as date) AS event_date#10550]\n   :        +- *(1) Project [event_id#10497, user_id#10498, session_id#10499, event_time#10500, ingest_time#10501, event_type#10502, product_id#10503, channel#10504, device#10505, _corrupt_record#10506, gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#10537]\n   :           +- *(1) Filter (((isnotnull(product_id#10503) AND event_type#10502 IN (view,cart,purchase)) AND (gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#10500, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))\n   :              +- FileScan json [event_id#10497,user_id#10498,session_id#10499,event_time#10500,ingest_time#10501,event_type#10502,product_id#10503,channel#10504,device#10505,_corrupt_record#10506] Batched: false, DataFilters: [isnotnull(product_id#10503), event_type#10502 IN (view,cart,purchase), (gettimestamp(event_time#..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_M/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n   +- *(4) Sort [product_id#10485 ASC NULLS FIRST], false, 0\n      +- Exchange hashpartitioning(product_id#10485, 36), ENSURE_REQUIREMENTS, [plan_id=13698]\n         +- *(3) Filter isnotnull(product_id#10485)\n            +- FileScan csv [product_id#10485,category#10486,list_price#10487] Batched: false, DataFilters: [isnotnull(product_id#10485)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_M/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "optimized": {
+        "runs": [
+          {
+            "init_sec": 0.1142,
+            "proc_sec": 2.0414
+          },
+          {
+            "init_sec": 0.1137,
+            "proc_sec": 2.0928
+          },
+          {
+            "init_sec": 0.119,
+            "proc_sec": 1.9536
+          }
+        ],
+        "median_init_sec": 0.1142,
+        "median_proc_sec": 2.0414,
+        "throughput_records_per_sec": 2449299.5,
+        "partitions": 17,
+        "explain_summary": "== Physical Plan ==\nAdaptiveSparkPlan isFinalPlan=true\n+- == Final Plan ==\n   *(2) Project [product_id#11098, event_id#11092, user_id#11093, session_id#11094, event_time#11095, ingest_time#11096, event_type#11097, channel#11099, device#11100, event_ts#11101, ingest_ts#11102, delay_sec#11105L, is_late#11106, event_date#11107, category#11083, list_price#11084]\n   +- *(2) BroadcastHashJoin [product_id#11098], [product_id#11082], Inner, BuildRight, false\n      :- *(2) Filter isnotnull(product_id#11098)\n      :  +- *(2) ColumnarToRow\n      :     +- FileScan parquet [event_id#11092,user_id#11093,session_id#11094,event_time#11095,ingest_time#11096,event_type#11097,product_id#11098,channel#11099,device#11100,event_ts#11101,ingest_ts#11102,delay_sec#11105L,is_late#11106,event_date#11107] Batched: true, DataFilters: [isnotnull(product_id#11098)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [isnotnull(event_date#11107), (event_date#11107 >= 2026-02-01), (event_date#11107 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastQueryStage 0\n         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=14714]\n            +- *(1) Filter isnotnull(product_id#11082)\n               +- *(1) ColumnarToRow\n                  +- FileScan parquet [product_id#11082,category#11083,list_price#11084] Batched: true, DataFilters: [isnotnull(product_id#11082)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n+- == Initial Plan ==\n   Project [product_id#11098, event_id#11092, user_id#11093, session_id#11094, event_time#11095, ingest_time#11096, event_type#11097, channel#11099, device#11100, event_ts#11101, ingest_ts#11102, delay_sec#11105L, is_late#11106, event_date#11107, category#11083, list_price#11084]\n   +- BroadcastHashJoin [product_id#11098], [product_id#11082], Inner, BuildRight, false\n      :- Filter isnotnull(product_id#11098)\n      :  +- FileScan parquet [event_id#11092,user_id#11093,session_id#11094,event_time#11095,ingest_time#11096,event_type#11097,product_id#11098,channel#11099,device#11100,event_ts#11101,ingest_ts#11102,delay_sec#11105L,is_late#11106,event_date#11107] Batched: true, DataFilters: [isnotnull(product_id#11098)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [isnotnull(event_date#11107), (event_date#11107 >= 2026-02-01), (event_date#11107 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=14700]\n         +- Filter isnotnull(product_id#11082)\n            +- FileScan parquet [product_id#11082,category#11083,list_price#11084] Batched: true, DataFilters: [isnotnull(product_id#11082)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_M/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "ineffective_optimization": null,
+      "speedup_x": 2.94
+    },
+    {
+      "scale": "L",
+      "clicks_total": 10000000,
+      "clicks_clean": 9780000,
+      "order_items_total": 424656,
+      "net_revenue_completed": 48224271.67,
+      "storage": {
+        "raw_mb": 2219.254,
+        "raw_gb": 2.1672,
+        "raw_files": 83,
+        "clean_parquet_mb": 456.575,
+        "clean_parquet_gb": 0.4459,
+        "clean_parquet_files": 181,
+        "compression_ratio": 4.86
+      },
+      "etl_f01_proc_sec": 106.563,
+      "etl_f02_04_proc_sec": 50.345,
+      "f01_gt_match": {
+        "clicks_total_match": true,
+        "clicks_clean_match": true,
+        "clicks_quarantine_match": true,
+        "clicks_dup_match": true,
+        "clicks_late_gt_60s_match": true,
+        "orders_total_match": true,
+        "orders_clean_match": true,
+        "orders_quarantine_match": true,
+        "orders_dup_match": true
+      },
+      "f02_04_gt_match": {
+        "total_revenue_exact_match": true,
+        "spark_total_usd": 48224271.67,
+        "ground_truth_total_usd": 48224271.67,
+        "by_channel_exact_match": true,
+        "by_category_exact_match": true,
+        "funnel_views_match": true,
+        "funnel_carts_match": true,
+        "funnel_purchases_match": true
+      },
+      "baseline": {
+        "runs": [
+          {
+            "init_sec": 0.1473,
+            "proc_sec": 13.0565
+          },
+          {
+            "init_sec": 0.17,
+            "proc_sec": 13.0003
+          },
+          {
+            "init_sec": 0.1703,
+            "proc_sec": 13.0269
+          }
+        ],
+        "median_init_sec": 0.17,
+        "median_proc_sec": 13.0269,
+        "throughput_records_per_sec": 767642.3,
+        "explain_summary": "== Physical Plan ==\n*(5) Project [product_id#14964, event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, channel#14965, device#14966, _corrupt_record#14967, event_ts#14998, event_date#15011, category#14947, list_price#14948]\n+- *(5) SortMergeJoin [product_id#14964], [product_id#14946], Inner\n   :- *(2) Sort [product_id#14964 ASC NULLS FIRST], false, 0\n   :  +- Exchange hashpartitioning(product_id#14964, 36), ENSURE_REQUIREMENTS, [plan_id=21051]\n   :     +- *(1) Project [event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, product_id#14964, channel#14965, device#14966, _corrupt_record#14967, event_ts#14998, cast(event_ts#14998 as date) AS event_date#15011]\n   :        +- *(1) Project [event_id#14958, user_id#14959, session_id#14960, event_time#14961, ingest_time#14962, event_type#14963, product_id#14964, channel#14965, device#14966, _corrupt_record#14967, gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) AS event_ts#14998]\n   :           +- *(1) Filter (((isnotnull(product_id#14964) AND event_type#14963 IN (view,cart,purchase)) AND (gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) >= 2026-02-01 00:00:00)) AND (gettimestamp(event_time#14961, yyyy-MM-dd'T'HH:mm:ss'Z', TimestampType, Some(UTC), false) < 2026-03-03 00:00:00))\n   :              +- FileScan json [event_id#14958,user_id#14959,session_id#14960,event_time#14961,ingest_time#14962,event_type#14963,product_id#14964,channel#14965,device#14966,_corrupt_record#14967] Batched: false, DataFilters: [isnotnull(product_id#14964), event_type#14963 IN (view,cart,purchase), (gettimestamp(event_time#..., Format: JSON, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_L/clicks], PartitionFilters: [], PushedFilters: [IsNotNull(product_id), In(event_type, [cart,purchase,view])], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n   +- *(4) Sort [product_id#14946 ASC NULLS FIRST], false, 0\n      +- Exchange hashpartitioning(product_id#14946, 36), ENSURE_REQUIREMENTS, [plan_id=21059]\n         +- *(3) Filter isnotnull(product_id#14946)\n            +- FileScan csv [product_id#14946,category#14947,list_price#14948] Batched: false, DataFilters: [isnotnull(product_id#14946)], Format: CSV, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/scale_L/prod..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "optimized": {
+        "runs": [
+          {
+            "init_sec": 0.162,
+            "proc_sec": 4.1992
+          },
+          {
+            "init_sec": 0.1714,
+            "proc_sec": 3.1198
+          },
+          {
+            "init_sec": 0.1569,
+            "proc_sec": 2.493
+          }
+        ],
+        "median_init_sec": 0.162,
+        "median_proc_sec": 3.1198,
+        "throughput_records_per_sec": 3205333.7,
+        "partitions": 17,
+        "explain_summary": "== Physical Plan ==\nAdaptiveSparkPlan isFinalPlan=true\n+- == Final Plan ==\n   *(2) Project [product_id#15559, event_id#15553, user_id#15554, session_id#15555, event_time#15556, ingest_time#15557, event_type#15558, channel#15560, device#15561, event_ts#15562, ingest_ts#15563, delay_sec#15566L, is_late#15567, event_date#15568, category#15544, list_price#15545]\n   +- *(2) BroadcastHashJoin [product_id#15559], [product_id#15543], Inner, BuildRight, false\n      :- *(2) Filter isnotnull(product_id#15559)\n      :  +- *(2) ColumnarToRow\n      :     +- FileScan parquet [event_id#15553,user_id#15554,session_id#15555,event_time#15556,ingest_time#15557,event_type#15558,product_id#15559,channel#15560,device#15561,event_ts#15562,ingest_ts#15563,delay_sec#15566L,is_late#15567,event_date#15568] Batched: true, DataFilters: [isnotnull(product_id#15559)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [isnotnull(event_date#15568), (event_date#15568 >= 2026-02-01), (event_date#15568 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastQueryStage 0\n         +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=22075]\n            +- *(1) Filter isnotnull(product_id#15543)\n               +- *(1) ColumnarToRow\n                  +- FileScan parquet [product_id#15543,category#15544,list_price#15545] Batched: true, DataFilters: [isnotnull(product_id#15543)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n+- == Initial Plan ==\n   Project [product_id#15559, event_id#15553, user_id#15554, session_id#15555, event_time#15556, ingest_time#15557, event_type#15558, channel#15560, device#15561, event_ts#15562, ingest_ts#15563, delay_sec#15566L, is_late#15567, event_date#15568, category#15544, list_price#15545]\n   +- BroadcastHashJoin [product_id#15559], [product_id#15543], Inner, BuildRight, false\n      :- Filter isnotnull(product_id#15559)\n      :  +- FileScan parquet [event_id#15553,user_id#15554,session_id#15555,event_time#15556,ingest_time#15557,event_type#15558,product_id#15559,channel#15560,device#15561,event_ts#15562,ingest_ts#15563,delay_sec#15566L,is_late#15567,event_date#15568] Batched: true, DataFilters: [isnotnull(product_id#15559)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [isnotnull(event_date#15568), (event_date#15568 >= 2026-02-01), (event_date#15568 <= 2026-03-02)], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<event_id:string,user_id:string,session_id:string,event_time:string,ingest_time:string,even...\n      +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=22061]\n         +- Filter isnotnull(product_id#15543)\n            +- FileScan parquet [product_id#15543,category#15544,list_price#15545] Batched: true, DataFilters: [isnotnull(product_id#15543)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[file:/E:/CS330_261IS33002_Nhom22_Project22/data_generated/lake_L/clean..., PartitionFilters: [], PushedFilters: [IsNotNull(product_id)], ReadSchema: struct<product_id:string,category:string,list_price:double>\n\n"
+      },
+      "ineffective_optimization": null,
+      "speedup_x": 4.18
+    }
+  ],
+  "stream_benchmarks": [
+    {
+      "target_rate_eps": 100.0,
+      "events_sent": 3000,
+      "actual_producer_eps": 100.0,
+      "spark_init_sec": 11.9987,
+      "batches_with_data": 4,
+      "total_input_rows": 2964,
+      "total_clicks_in_sink": 2964,
+      "avg_processed_eps": 32.72,
+      "p95_latency_ms": 29072.0,
+      "max_latency_ms": 29072,
+      "max_microbatch_backlog_rows": 1238,
+      "dropped_by_watermark": 0
+    },
+    {
+      "target_rate_eps": 300.0,
+      "events_sent": 6000,
+      "actual_producer_eps": 300.0,
+      "spark_init_sec": 0.1633,
+      "batches_with_data": 2,
+      "total_input_rows": 5640,
+      "total_clicks_in_sink": 5937,
+      "avg_processed_eps": 121.54,
+      "p95_latency_ms": 24393.0,
+      "max_latency_ms": 24393,
+      "max_microbatch_backlog_rows": 3708,
+      "dropped_by_watermark": 0
+    }
+  ]
+}
