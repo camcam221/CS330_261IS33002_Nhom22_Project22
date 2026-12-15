@@ -26,7 +26,7 @@ if (Test-Path $dockerExe) {
     Write-Host "[3/3] Dang khoi dong Docker Desktop..." -ForegroundColor Cyan
     Start-Process $dockerExe
     Write-Host "Hay cho bieu tuong ca voi Docker dung yen o goc duoi ben phai, sau do chay:" -ForegroundColor Cyan
-    Write-Host "  cd D:\CS330_261IS33002_Nhom22_Project22" -ForegroundColor White
+    Write-Host "  cd E:\CS330_261IS33002_Nhom22_Project22" -ForegroundColor White
     Write-Host "  docker compose up -d --build" -ForegroundColor White
     Write-Host "  docker exec cs330_spark_app python -m src.smoke_test --mode docker" -ForegroundColor White
 }
