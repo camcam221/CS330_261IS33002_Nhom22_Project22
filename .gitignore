@@ -1,0 +1,23 @@
+# Môi trường Python & công cụ cục bộ
+.venv/
+venv/
+.hadoop/
+.spark-jars/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Dữ liệu lớn sinh ra và kho lưu trữ local fallback (chỉ giữ data_sample/ trên Git)
+data_lake/
+data_generated/
+checkpoints/
+*.parquet
+!data_sample/**/*.parquet
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

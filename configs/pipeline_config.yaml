@@ -1,0 +1,67 @@
+project:
+  course: "CS330"
+  class_code: "261IS33002"
+  group: "Nhom22"
+  project_id: 22
+  title: "Phân tích hành vi mua sắm đa kênh"
+
+timezone:
+  storage_tz: "UTC"
+  display_tz: "Asia/Ho_Chi_Minh"
+
+hdfs:
+  namenode_uri: "hdfs://namenode:9000"
+  base_path: "/cs330/project22"
+  layers:
+    raw: "raw"
+    clean: "clean"
+    quarantine: "quarantine"
+    serving: "serving"
+    checkpoints: "checkpoints"
+
+local_fallback:
+  base_path: "data_lake"
+
+kafka:
+  internal_bootstrap: "kafka:9092"
+  external_bootstrap: "localhost:29092"
+  topic_clicks: "click_events"
+  num_partitions: 4
+
+spark:
+  master: "local[*]"
+  driver_memory: "6g"
+  shuffle_partitions: 36
+
+scales:
+  sample:
+    clicks: 5000
+    users: 500
+    products: 200
+    orders_min: 300
+    orders_max: 600
+  S:
+    clicks: 1000000
+    users: 10000
+    products: 1000
+    orders_min: 20000
+    orders_max: 50000
+  M:
+    clicks: 5000000
+    users: 50000
+    products: 5000
+    orders_min: 100000
+    orders_max: 250000
+  L:
+    clicks: 10000000
+    users: 100000
+    products: 10000
+    orders_min: 200000
+    orders_max: 500000
+
+domain_rules:
+  event_types: ["view", "cart", "purchase"]
+  channels: ["organic", "facebook_ads", "google_ads", "tiktok_ads", "email", "direct"]
+  devices: ["mobile", "desktop", "tablet"]
+  order_statuses: ["completed", "cancelled", "refunded"]
+  categories: ["Electronics", "Fashion", "Home", "Beauty", "Sports", "Books", "Grocery", "Toys"]
