@@ -1,0 +1,32 @@
+{
+  "generated_at_utc": "2026-12-15T19:15:50Z",
+  "seed": 42,
+  "scale": "sample",
+  "n_clicks_requested": 5000,
+  "n_users": 500,
+  "n_products": 200,
+  "start_utc": "2026-01-01",
+  "end_utc": "2026-04-01",
+  "batch_size": 2500,
+  "target_stream_rate_eps": 100.0,
+  "generation_duration_sec": 0.061,
+  "generation_throughput_eps": 81967.2,
+  "storage": {
+    "total_bytes": 1167731,
+    "total_mb": 1.114,
+    "products": {
+      "files": 1,
+      "bytes": 4346
+    },
+    "clicks": {
+      "files": 2,
+      "bytes": 1146259,
+      "rows": 5000
+    },
+    "order_items": {
+      "files": 2,
+      "bytes": 17126,
+      "rows": 212
+    }
+  }
+}

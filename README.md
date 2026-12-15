@@ -28,3 +28,17 @@ docker exec cs330_spark_app python -m src.smoke_test --mode docker
 ```
 - HDFS NameNode UI: http://localhost:9870
 - Streamlit Dashboard: http://localhost:8501
+
+## 4. Sinh dữ liệu & Đối chứng Ground Truth (Bước 2)
+```powershell
+# Sinh bộ mẫu nộp bài (5.000 clicks) vào data_sample/
+.\.venv\Scripts\python.exe -m generator.generate_data --scale sample --seed 42 --start 2026-01-01 --end 2026-04-01 --output data_sample --batch-size 2500 --rate 100
+
+# Sinh dữ liệu quy mô S (1M) / M (5M) / L (10M) vào data_generated/ (không commit lên Git)
+.\.venv\Scripts\python.exe -m generator.generate_data --scale S --seed 42 --output data_generated/scale_S --batch-size 200000
+.\.venv\Scripts\python.exe -m generator.generate_data --scale M --seed 42 --output data_generated/scale_M --batch-size 200000
+.\.venv\Scripts\python.exe -m generator.generate_data --scale L --seed 42 --output data_generated/scale_L --batch-size 250000
+
+# Kiểm chứng độc lập lại dữ liệu vừa sinh với ground_truth.json
+.\.venv\Scripts\python.exe -m generator.verify_generated --input data_generated/scale_S
+```
