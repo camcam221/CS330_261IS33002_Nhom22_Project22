@@ -3,8 +3,7 @@ Trình xuất bộ 14 Slide Thuyết trình PowerPoint (.pptx) tỉ lệ Widescr
 cho Đồ án CS330 - Dữ liệu lớn (Nhóm 22 - Lớp 261IS33002 - Đề tài 22).
 
 Toàn bộ bảng số liệu S/M/L, Streaming, đồ thị 300 DPI, sơ đồ Draw.io và ảnh chụp
-chạy thực tế được nạp trực tiếp từ kết quả thực nghiệm của dự án, kèm Speaker Notes
-chi tiết cho từng slide để thuyết trình và trả lời vấn đáp.
+chạy thực tế được nạp trực tiếp từ kết quả thực nghiệm của dự án.
 """
 
 import json
@@ -40,12 +39,6 @@ GREEN = RGBColor(21, 128, 61)
 ORANGE = RGBColor(194, 65, 12)
 
 FONT_NAME = "Segoe UI"
-
-
-def _add_notes(slide, notes_text: str) -> None:
-    ns = slide.notes_slide
-    tf = ns.notes_text_frame
-    tf.text = notes_text
 
 
 def _add_chrome(slide, title: str, subtitle: str, page_num: int, total_pages: int, logo_path: Path) -> None:
@@ -288,11 +281,6 @@ def build_slides(out_pptx: Path) -> None:
     pi2.font.size = Pt(13)
     pi2.font.color.rgb = RGBColor(203, 213, 225)
 
-    _add_notes(
-        s1,
-        "Em xin kính chào thầy/cô. Em đại diện Nhóm 22 lớp 261IS33002 trình bày Đồ án CS330 Đề tài 22: Phân tích hành vi mua sắm đa kênh bằng Data Pipeline PySpark, HDFS Parquet và Spark Structured Streaming.",
-    )
-
     # --------------------------------------------------------------------------
     # Slide 2: Bối cảnh, Tác nhân & Use Case
     # --------------------------------------------------------------------------
@@ -309,7 +297,6 @@ def build_slides(out_pptx: Path) -> None:
         font_size=12.5,
     )
     s2.shapes.add_picture(str(fig_dir / "fig_1_1_usecase.png"), Inches(4.95), Inches(1.32), width=Inches(7.9))
-    _add_notes(s2, "Nhấn mạnh đề bài yêu cầu Data Pipeline phục vụ Quản lý Kinh doanh & Marketing trả lời 3 bài toán cốt lõi: Funnel, Doanh thu thuần hoàn tất, và Top SP xem nhiều mua ít.")
 
     # --------------------------------------------------------------------------
     # Slide 3: Phân tích 5V & Chuỗi chuyển đổi Giá trị
@@ -337,7 +324,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=CARD_BG, border_color=BLUE, font_size=12.5,
     )
-    _add_notes(s3, "Thầy hay hỏi 5V gắn với đề tài của em ở đâu: trích ngay con số 10 triệu clicks (2.17 GB), tốc độ >=100 ev/s + 2% late events, 3 bảng JSONL+CSV, 1% dup/1% null vào Quarantine.")
 
     # --------------------------------------------------------------------------
     # Slide 4: Kiến trúc Tổng thể Pipeline
@@ -351,7 +337,6 @@ def build_slides(out_pptx: Path) -> None:
         ["Mọi bảng trung gian ghi xuống tầng Clean Parquet (Snappy, partitionBy ngày). F02–F04 đọc trực tiếp từ kho Clean để tận dụng Partition Pruning."],
         fill_color=CARD_BG, border_color=TEAL, title_color=TEAL, font_size=11.5,
     )
-    _add_notes(s4, "Chỉ tay theo 5 vùng từ trái qua phải: Generator -> Raw/Kafka -> PySpark F01 tạo Clean/Quarantine Parquet -> F02-F04 đọc ngược từ Clean -> Serving -> Dashboard & Ground Truth.")
 
     # --------------------------------------------------------------------------
     # Slide 5: ERD & Bộ sinh dữ liệu 10 triệu sự kiện
@@ -370,7 +355,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         font_size=12.0,
     )
-    _add_notes(s5, "Nhấn mạnh không copy nhân bản dòng để lên Mức L mà sinh theo batch bằng NumPy seed cố định; cộng tiền bằng số nguyên cents để Ground Truth không bị sai số float.")
 
     # --------------------------------------------------------------------------
     # Slide 6: Activity Diagram & F01
@@ -389,7 +373,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         font_size=11.8,
     )
-    _add_notes(s6, "Nếu thầy hỏi vì sao không dùng dropDuplicates() trước khi lọc lỗi Quarantine: vì nếu bản ghi đầu của 1 ID bị lỗi mà khử trùng trước sẽ làm mất hoặc sai tỷ lệ bảo toàn Clean + Q + Dup.")
 
     # --------------------------------------------------------------------------
     # Slide 7: Thuật toán F02, F03, F04
@@ -429,7 +412,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=RGBColor(255, 247, 237), border_color=ORANGE, title_color=ORANGE, font_size=12.3,
     )
-    _add_notes(s7, "Nhấn mạnh 3 điểm ăn điểm: Higher-Order Function 1 shuffle ở F02, DECIMAL(18,2) ở F03 khớp Ground Truth 100% cả 3 mức S/M/L, và ngưỡng >=100 view sessions ở F04.")
 
     # --------------------------------------------------------------------------
     # Slide 8: F05 Structured Streaming
@@ -458,7 +440,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=RGBColor(245, 243, 255), border_color=RGBColor(109, 40, 217), title_color=RGBColor(109, 40, 217), font_size=12.2,
     )
-    _add_notes(s8, "Thầy rất hay hỏi: Event-time khác gì Processing-time? Watermark 10 phút hoạt động theo công thức nào (max_event_time - 10p)? Nếu tắt giữa chừng bật lại có bị nhân đôi click không?")
 
     # --------------------------------------------------------------------------
     # Slide 9: Unit Test pytest 6/6
@@ -479,7 +460,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         font_size=11.5,
     )
-    _add_notes(s9, "Đây là ảnh chụp chạy thật pytest -v (6/6 passed) và verify_generated mức S khớp Ground Truth $4,941,708.77.")
 
     # --------------------------------------------------------------------------
     # Slide 10: Benchmark S/M/L
@@ -509,7 +489,6 @@ def build_slides(out_pptx: Path) -> None:
     )
     s10.shapes.add_picture(str(fig_dir / "chart_4_1_batch_sml_runtime.png"), Inches(0.45), Inches(3.25), width=Inches(6.25))
     s10.shapes.add_picture(str(fig_dir / "chart_4_2_storage_compression.png"), Inches(6.85), Inches(3.25), width=Inches(6.0))
-    _add_notes(s10, "Trên mức L 10 triệu clicks (2.17 GB Raw), nén Snappy Parquet giảm 4.86 lần dung lượng (còn 456.6 MB) và truy vấn tăng tốc 4.18 lần từ 13.03s xuống 3.12s nhờ Partition Pruning 30/90 ngày + Broadcast Join.")
 
     # --------------------------------------------------------------------------
     # Slide 11: Trường hợp tối ưu phản tác dụng
@@ -528,7 +507,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=RGBColor(255, 247, 237), border_color=ORANGE, title_color=ORANGE, font_size=12.0,
     )
-    _add_notes(s11, "Đề bài yêu cầu phải báo cáo cả trường hợp tối ưu không hiệu quả. Slide này chứng minh nhóm hiểu bản chất cơ chế thực thi Spark chứ không lạm dụng cache() và repartition().")
 
     # --------------------------------------------------------------------------
     # Slide 12: Streaming Benchmark & Kết quả kinh doanh
@@ -549,7 +527,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=CARD_BG, border_color=BLUE, font_size=11.5,
     )
-    _add_notes(s12, "Nhấn mạnh ở tốc độ 300 ev/s, mỗi batch gom được nhiều dòng hơn nên khấu hao chi phí ghi Parquet (~22s/batch), đẩy throughput lên gần 4 lần.")
 
     # --------------------------------------------------------------------------
     # Slide 13: Minh họa Dashboard Đang Chạy
@@ -566,7 +543,6 @@ def build_slides(out_pptx: Path) -> None:
         ],
         fill_color=LIGHT_BG, border_color=TEAL, title_color=TEAL, font_size=11.8,
     )
-    _add_notes(s13, "Có thể chạy trực tiếp lệnh `streamlit run src/dashboard/app.py` để demo sống tương tác lọc Ngày/Kênh ngay trên lớp sau slide này.")
 
     # --------------------------------------------------------------------------
     # Slide 14: Kết luận & Hỏi đáp
@@ -607,8 +583,6 @@ def build_slides(out_pptx: Path) -> None:
     ep.font.size = Pt(18)
     ep.font.bold = True
     ep.font.color.rgb = WHITE
-
-    _add_notes(s14, "Kết thúc bài thuyết trình, mời giảng viên đặt câu hỏi vấn đáp và sẵn sàng mở PowerShell / Streamlit demo trực tiếp.")
 
     out_pptx.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(out_pptx))

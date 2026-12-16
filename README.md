@@ -3,8 +3,6 @@
 
 Hệ thống xây dựng **Data Pipeline mở rộng** cho sàn thương mại điện tử đa kênh sử dụng **Python 3.11**, **PySpark 3.5.3**, **HDFS Parquet** (phân tầng `Raw → Clean/Quarantine → Serving`), **Apache Kafka KRaft / File Stream** và **Streamlit Dashboard**, kèm đầy đủ kiểm thử tự động `pytest`, đo hiệu năng đa quy mô **S / M / L (1M → 10M sự kiện)**, bộ sơ đồ chuẩn **Draw.io**, **Báo cáo Word 11 bước ĐH Thăng Long** và **Slide thuyết trình PowerPoint**.
 
-> 📖 **Xem tài liệu hướng dẫn vận hành chi tiết, kịch bản demo, mẹo ghi điểm và 15 câu hỏi vấn đáp:** [`docs/HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md`](./docs/HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md)
-
 ---
 
 ## 1. Kiến trúc Pipeline Tổng thể
@@ -39,8 +37,7 @@ CS330_261IS33002_Nhom22_Project22/
 ├── docker/ & docker-compose.yml         # Cụm HDFS (NameNode/DataNode) + Kafka KRaft + Spark + Dashboard
 ├── docs/
 │   ├── assets/tlu_logo.png                    # Logo Trường Đại học Thăng Long
-│   ├── diagrams/*.drawio                      # 5 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity)
-│   └── HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md # Hướng dẫn chạy, kịch bản thuyết trình & 15 câu hỏi vấn đáp
+│   └── diagrams/*.drawio                      # 5 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity)
 ├── generator/
 │   ├── generate_data.py                       # Generator CLI theo lô NumPy, Skew 15%-1%, Sale 3x, tiêm lỗi
 │   └── verify_generated.py                    # Script đối chứng độc lập dữ liệu sinh với ground_truth.json
@@ -57,7 +54,7 @@ CS330_261IS33002_Nhom22_Project22/
 ├── scripts/
 │   ├── generate_charts.py                     # Vẽ 6 đồ thị benchmark & nghiệp vụ 300 DPI
 │   ├── build_word_report.py                   # Xuất Báo cáo Word (.docx) chuẩn 11 bước ĐH Thăng Long
-│   ├── build_pptx_slides.py                   # Xuất 14 Slide PowerPoint (.pptx) kèm Speaker Notes
+│   ├── build_pptx_slides.py                   # Xuất 14 Slide PowerPoint (.pptx)
 │   └── run_all_demo.ps1                       # Script chạy toàn bộ pipeline trên data_sample
 ├── reports/
 │   ├── BaoCao_CS330_261IS33002_Nhom22_Project22.docx
