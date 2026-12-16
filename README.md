@@ -114,12 +114,3 @@ docker exec cs330_spark_app python -m src.jobs.f02_f04_analytics --mode docker -
 ```
 - **HDFS NameNode UI:** http://localhost:9870
 - **Streamlit Dashboard:** http://localhost:8501
-
----
-
-## 6. Tái tạo Đồ thị, Báo cáo Word & Slide PPTX
-```powershell
-.\.venv\Scripts\python.exe scripts\generate_charts.py
-.\.venv\Scripts\python.exe scripts\build_word_report.py
-.\.venv\Scripts\python.exe scripts\build_pptx_slides.py
-```
