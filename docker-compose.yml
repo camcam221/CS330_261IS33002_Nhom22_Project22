@@ -55,6 +55,7 @@ services:
     image: apache/kafka:3.7.1
     container_name: cs330_kafka
     hostname: kafka
+    user: "0:0"
     mem_limit: 1536m
     ports:
       - "29092:29092" # Cổng truy cập từ máy host Windows
@@ -111,6 +112,9 @@ services:
 
   # 5. Streamlit Dashboard: Hiển thị KPI, Funnel, Revenue và Near Real-Time
   dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
     image: cs330-project22-app:latest
     container_name: cs330_dashboard
     hostname: dashboard
