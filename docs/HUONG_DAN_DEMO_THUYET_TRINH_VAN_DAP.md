@@ -39,13 +39,10 @@
 
 Mở PowerShell tại thư mục gốc `E:\CS330_261IS33002_Nhom22_Project22`:
 
-### 1. Chạy Kiểm thử & Kiểm chứng nhanh (Nên chạy đầu tiên khi chấm bài)
+### 1. Chạy Kiểm thử tự động (Nên chạy đầu tiên khi chấm bài)
 ```powershell
 # Chạy 6 Unit Test tự động trên bộ 20 dòng tính tay
 .\.venv\Scripts\pytest.exe -v
-
-# Chạy Smoke Test kiểm tra Spark + Parquet Round-trip trên Windows
-.\.venv\Scripts\python.exe -m src.smoke_test --mode local
 ```
 
 ### 2. Mở Dashboard Trực tiếp (Đang có sẵn dữ liệu Mức S – 1.000.000 clicks trong data_lake/)
@@ -84,20 +81,15 @@ Mở PowerShell tại thư mục gốc `E:\CS330_261IS33002_Nhom22_Project22`:
 # Khởi động cụm container (yêu cầu đã bật Docker Desktop)
 docker compose up -d --build
 
-# Kiểm tra Spark + HDFS + Kafka topic
-docker exec cs330_spark_app python -m src.smoke_test --mode docker
-
 # Chạy F01 & F02-F04 lưu trữ thật trên hdfs://namenode:9000/cs330/project22/
-docker exec cs330_spark_app python -m src.jobs.f01_ingest_clean --input /app/data_sample --mode docker
-docker exec cs330_spark_app python -m src.jobs.f02_f04_analytics --mode docker --ground-truth /app/data_sample/ground_truth.json
+docker exec cs330_spark_app python -m src.jobs.f01_ingest_clean --input data_sample --mode docker
+docker exec cs330_spark_app python -m src.jobs.f02_f04_analytics --mode docker --ground-truth data_sample/ground_truth.json
 ```
 
-### 6. Tạo lại Sơ đồ Draw.io, Đồ thị, Báo cáo Word & Slide PPTX
+### 6. Tạo lại Đồ thị, Báo cáo Word & Slide PPTX
 ```powershell
-.\.venv\Scripts\python.exe scripts\build_drawio_diagrams.py
 .\.venv\Scripts\python.exe scripts\generate_charts.py
 .\.venv\Scripts\python.exe scripts\build_word_report.py
-.\.venv\Scripts\python.exe scripts\verify_docx.py
 .\.venv\Scripts\python.exe scripts\build_pptx_slides.py
 ```
 

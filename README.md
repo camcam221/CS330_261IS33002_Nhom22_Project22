@@ -3,7 +3,7 @@
 
 Hệ thống xây dựng **Data Pipeline mở rộng** cho sàn thương mại điện tử đa kênh sử dụng **Python 3.11**, **PySpark 3.5.3**, **HDFS Parquet** (phân tầng `Raw → Clean/Quarantine → Serving`), **Apache Kafka KRaft / File Stream** và **Streamlit Dashboard**, kèm đầy đủ kiểm thử tự động `pytest`, đo hiệu năng đa quy mô **S / M / L (1M → 10M sự kiện)**, bộ sơ đồ chuẩn **Draw.io**, **Báo cáo Word 11 bước ĐH Thăng Long** và **Slide thuyết trình PowerPoint**.
 
-> 📖 **Xem tài liệu hướng dẫn vận hành chi tiết, kịch bản demo, mẹo ghi điểm và 15 câu hỏi vấn đáp:** [`HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md`](./HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md)
+> 📖 **Xem tài liệu hướng dẫn vận hành chi tiết, kịch bản demo, mẹo ghi điểm và 15 câu hỏi vấn đáp:** [`docs/HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md`](./docs/HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md)
 
 ---
 
@@ -38,36 +38,32 @@ CS330_261IS33002_Nhom22_Project22/
 ├── data_sample/                         # Bộ dữ liệu mẫu 5.000 clicks + ground_truth.json + manifest.json
 ├── docker/ & docker-compose.yml         # Cụm HDFS (NameNode/DataNode) + Kafka KRaft + Spark + Dashboard
 ├── docs/
-│   ├── assets/tlu_logo.png              # Logo Trường Đại học Thăng Long
-│   └── diagrams/*.drawio                # 5 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity)
+│   ├── assets/tlu_logo.png                    # Logo Trường Đại học Thăng Long
+│   ├── diagrams/*.drawio                      # 5 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity)
+│   └── HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md # Hướng dẫn chạy, kịch bản thuyết trình & 15 câu hỏi vấn đáp
 ├── generator/
-│   ├── generate_data.py                 # Generator CLI theo lô NumPy, Skew 15%-1%, Sale 3x, tiêm lỗi
-│   └── verify_generated.py              # Script đối chứng độc lập dữ liệu sinh với ground_truth.json
+│   ├── generate_data.py                       # Generator CLI theo lô NumPy, Skew 15%-1%, Sale 3x, tiêm lỗi
+│   └── verify_generated.py                    # Script đối chứng độc lập dữ liệu sinh với ground_truth.json
 ├── src/
-│   ├── common/                          # config_loader.py, schemas.py, spark_session.py
+│   ├── common/                                # config_loader.py, schemas.py, spark_session.py
 │   ├── jobs/
-│   │   ├── f01_ingest_clean.py          # F01: Làm sạch, Quarantine, Khử trùng & đọc ngược từ Parquet
-│   │   ├── f02_f04_analytics.py         # F02 Funnel, F03 Net Revenue DECIMAL(18,2), F04 High-View Low-Buy
-│   │   ├── f05_stream_producer.py       # Replay Stream Producer (>= 100 ev/s, Atomic File / Kafka)
-│   │   ├── f05_structured_streaming.py  # F05: Window 5p (event_time), Watermark 10p, Checkpoint idempotent
-│   │   └── benchmark_runner.py          # Benchmark S/M/L Trước/Sau/Phản tác dụng & Streaming + Explain Plans
-│   ├── dashboard/app.py                 # Streamlit Dashboard 5 Tab (UTC -> Asia/Ho_Chi_Minh)
-│   └── smoke_test.py                    # Kiểm tra nhanh PySpark & Parquet Round-trip
-├── tests/test_pipeline_f01_f04.py       # 6 ca kiểm thử tự động pytest
+│   │   ├── f01_ingest_clean.py                # F01: Làm sạch, Quarantine, Khử trùng & đọc ngược từ Parquet
+│   │   ├── f02_f04_analytics.py               # F02 Funnel, F03 Net Revenue DECIMAL(18,2), F04 High-View Low-Buy
+│   │   ├── f05_stream_producer.py             # Replay Stream Producer (>= 100 ev/s, Atomic File / Kafka)
+│   │   ├── f05_structured_streaming.py        # F05: Window 5p (event_time), Watermark 10p, Checkpoint idempotent
+│   │   └── benchmark_runner.py                # Benchmark S/M/L Trước/Sau/Phản tác dụng & Streaming + Explain Plans
+│   └── dashboard/app.py                       # Streamlit Dashboard 5 Tab (UTC -> Asia/Ho_Chi_Minh)
+├── tests/test_pipeline_f01_f04.py             # 6 ca kiểm thử tự động pytest
 ├── scripts/
-│   ├── build_drawio_diagrams.py         # Tạo 5 tệp .drawio & xuất PNG @2x
-│   ├── capture_screenshots.py           # Chụp tự động CLI + 4 Tab Dashboard đang chạy
-│   ├── generate_charts.py               # Vẽ 6 đồ thị benchmark & nghiệp vụ 300 DPI
-│   ├── build_word_report.py             # Xuất Báo cáo Word (.docx) chuẩn 11 bước ĐH Thăng Long
-│   ├── verify_docx.py                   # Kiểm chứng cấu trúc XML 11 bước của file .docx
-│   ├── build_pptx_slides.py             # Xuất 14 Slide PowerPoint (.pptx) kèm Speaker Notes
-│   └── run_all_demo.ps1                 # Script chạy toàn bộ pipeline trên data_sample
+│   ├── generate_charts.py                     # Vẽ 6 đồ thị benchmark & nghiệp vụ 300 DPI
+│   ├── build_word_report.py                   # Xuất Báo cáo Word (.docx) chuẩn 11 bước ĐH Thăng Long
+│   ├── build_pptx_slides.py                   # Xuất 14 Slide PowerPoint (.pptx) kèm Speaker Notes
+│   └── run_all_demo.ps1                       # Script chạy toàn bộ pipeline trên data_sample
 ├── reports/
 │   ├── BaoCao_CS330_261IS33002_Nhom22_Project22.docx
 │   ├── Slide_ThuyetTrinh_CS330_261IS33002_Nhom22_Project22.pptx
-│   ├── benchmark_results.json / benchmark_batch_sml.csv / benchmark_streaming.csv / explain_plans.txt
-│   └── figures/                         # Toàn bộ sơ đồ Draw.io PNG, 6 đồ thị 300 DPI & 5 ảnh chụp thực tế
-├── HUONG_DAN_DEMO_THUYET_TRINH_VAN_DAP.md
+│   ├── benchmark_batch_sml.csv / benchmark_streaming.csv / benchmark_results.json / explain_plans.txt
+│   └── figures/                               # 5 sơ đồ Draw.io PNG, 6 đồ thị 300 DPI & 5 ảnh chụp chạy thực tế
 ├── requirements.txt
 └── README.md
 ```
@@ -89,8 +85,8 @@ python -m venv .venv
 # 1. Chạy 6 Unit Test tự động trên bộ dữ liệu tính tay
 .\.venv\Scripts\pytest.exe -v
 
-# 2. Chạy Smoke Test PySpark + Parquet Round-trip
-.\.venv\Scripts\python.exe -m src.smoke_test --mode local
+# 2. Hoặc chạy trọn gói trên bộ mẫu data_sample -> F01 -> F02-F04 -> Pytest -> Dashboard:
+.\scripts\run_all_demo.ps1
 
 # 3. Sinh dữ liệu & Chạy F01 -> F02-F04 trên Mức S (1.000.000 clicks)
 .\.venv\Scripts\python.exe -m generator.generate_data --scale S --seed 42 --output data_generated/scale_S --batch-size 250000
@@ -116,21 +112,17 @@ python -m venv .venv
 ## 5. Chạy Cụm Docker Compose (HDFS + Kafka KRaft + Spark)
 ```powershell
 docker compose up -d --build
-docker exec cs330_spark_app python -m src.smoke_test --mode docker
-docker exec cs330_spark_app python -m src.jobs.f01_ingest_clean --input /app/data_sample --mode docker
-docker exec cs330_spark_app python -m src.jobs.f02_f04_analytics --mode docker --ground-truth /app/data_sample/ground_truth.json
+docker exec cs330_spark_app python -m src.jobs.f01_ingest_clean --input data_sample --mode docker
+docker exec cs330_spark_app python -m src.jobs.f02_f04_analytics --mode docker --ground-truth data_sample/ground_truth.json
 ```
 - **HDFS NameNode UI:** http://localhost:9870
 - **Streamlit Dashboard:** http://localhost:8501
 
 ---
 
-## 6. Tái tạo Sơ đồ Draw.io, Báo cáo Word & Slide PPTX
+## 6. Tái tạo Đồ thị, Báo cáo Word & Slide PPTX
 ```powershell
-.\.venv\Scripts\python.exe scripts\build_drawio_diagrams.py
 .\.venv\Scripts\python.exe scripts\generate_charts.py
-.\.venv\Scripts\python.exe scripts\capture_screenshots.py
 .\.venv\Scripts\python.exe scripts\build_word_report.py
-.\.venv\Scripts\python.exe scripts\verify_docx.py
 .\.venv\Scripts\python.exe scripts\build_pptx_slides.py
 ```
