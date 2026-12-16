@@ -470,13 +470,14 @@ class CaptionTracker:
         key = (chapter_num, label)
         is_first_in_chap = key not in self.seen_in_chapter
         self.seen_in_chapter.add(key)
+        seq_id = "DoThi" if label == "Đồ thị" else label
 
         if is_first_in_chap:
             self.counters[label] = 1
-            seq_instr = f"SEQ {label} \\* ARABIC \\r 1"
+            seq_instr = f"SEQ {seq_id} \\* ARABIC \\r 1"
         else:
             self.counters[label] = self.counters.get(label, 0) + 1
-            seq_instr = f"SEQ {label} \\* ARABIC"
+            seq_instr = f"SEQ {seq_id} \\* ARABIC"
 
         num_val = self.counters[label]
         p = doc.add_paragraph(style="Caption")
@@ -760,7 +761,7 @@ def _add_toc_and_list_pages(doc: Document) -> None:
     p_dm_hdr.paragraph_format.space_after = Pt(12)
     _set_run_font(p_dm_hdr.add_run("DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH"), size_pt=14, bold=True, all_caps=True)
 
-    for label in ["Bảng", "Hình", "Đồ thị", "Ảnh"]:
+    for label, seq_id in [("Bảng", "Bảng"), ("Hình", "Hình"), ("Đồ thị", "DoThi"), ("Ảnh", "Ảnh")]:
         p_lbl = doc.add_paragraph(style="Normal")
         p_lbl.paragraph_format.space_before = Pt(8)
         p_lbl.paragraph_format.space_after = Pt(2)
@@ -770,7 +771,7 @@ def _add_toc_and_list_pages(doc: Document) -> None:
         p_fld.paragraph_format.space_after = Pt(6)
         _add_field(
             p_fld,
-            f'TOC \\h \\z \\c "{label}"',
+            f'TOC \\h \\z \\c "{seq_id}"',
             f"[Cập nhật tự động danh mục {label}]",
             font_size=12,
             italic=True,
