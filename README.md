@@ -37,7 +37,7 @@ CS330_261IS33002_Nhom22_Project22/
 ├── docker/ & docker-compose.yml         # Cụm HDFS (NameNode/DataNode) + Kafka KRaft + Spark + Dashboard
 ├── docs/
 │   ├── assets/tlu_logo.png                    # Logo Trường Đại học Thăng Long
-│   └── diagrams/*.drawio                      # 5 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity)
+│   └── diagrams/*.drawio                      # 6 sơ đồ nguồn Draw.io (UseCase, Functional Tree, Arch, ERD, Activity, Sequence)
 ├── generator/
 │   ├── generate_data.py                       # Generator CLI theo lô NumPy, Skew 15%-1%, Sale 3x, tiêm lỗi
 │   └── verify_generated.py                    # Script đối chứng độc lập dữ liệu sinh với ground_truth.json
@@ -57,10 +57,10 @@ CS330_261IS33002_Nhom22_Project22/
 │   ├── build_pptx_slides.py                   # Xuất 14 Slide PowerPoint (.pptx)
 │   └── run_all_demo.ps1                       # Script chạy toàn bộ pipeline trên data_sample
 ├── reports/
-│   ├── BaoCao_CS330_261IS33002_Nhom22_Project22.docx
+│   ├── BaoCao_CS330_261IS33002_Nhom22_Project22.docx / .pdf
 │   ├── Slide_ThuyetTrinh_CS330_261IS33002_Nhom22_Project22.pptx
 │   ├── benchmark_batch_sml.csv / benchmark_streaming.csv / benchmark_results.json / explain_plans.txt
-│   └── figures/                               # 5 sơ đồ Draw.io PNG, 6 đồ thị 300 DPI & 5 ảnh chụp chạy thực tế
+│   └── figures/                               # 6 sơ đồ Draw.io PNG, 6 đồ thị 300 DPI & 5 ảnh chụp chạy thực tế
 ├── requirements.txt
 └── README.md
 ```

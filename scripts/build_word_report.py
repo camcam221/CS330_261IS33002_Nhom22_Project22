@@ -178,9 +178,9 @@ def _ensure_builtin_toc_styles(doc: Document) -> None:
     right_tab = _cm_to_twips(16.5)  # 21 - 3 - 1.5 = 16.5cm
 
     toc_defs = [
-        ("TOC1", "toc 1", 0, 0, True, False, True),          # In hoa, đậm, trái 0cm, treo 0cm
-        ("TOC2", "toc 2", 851, 567, True, False, False),     # Đậm, trái 0.5cm, treo 1cm (left=1.5, hanging=1.0)
-        ("TOC3", "toc 3", 1276, 709, False, True, False),    # Nghiêng, trái 1cm, treo 1.25cm (left=2.25, hanging=1.25)
+        ("TOC1", "toc 1", _cm_to_twips(3.0), _cm_to_twips(3.0), True, False, True),  # In hoa, đậm, treo 3cm để dòng 2 thẳng cột và dot leader tới 16.5cm
+        ("TOC2", "toc 2", 851, 567, True, False, False),                              # Đậm, trái 0.5cm, treo 1cm (left=1.5, hanging=1.0)
+        ("TOC3", "toc 3", 1276, 709, False, True, False),                             # Nghiêng, trái 1cm, treo 1.25cm (left=2.25, hanging=1.25)
         ("TableofFigures", "table of figures", 0, 0, False, False, False),
     ]
     for style_id, name_val, left_tw, hang_tw, is_bold, is_italic, is_caps in toc_defs:
@@ -521,7 +521,11 @@ def _add_field(
 
 
 def _add_toc_sdt_block(doc: Document) -> None:
-    """Chèn khối Mục lục tự động chuẩn Word Content Control (w:sdt Table of Contents)."""
+    """
+    Chèn khối Mục lục tự động chuẩn Word Content Control (w:sdt Table of Contents)
+    tại ĐÚNG vị trí hiện tại của văn bản (dùng addnext trên đoạn neo thay vì body.append).
+    """
+    anchor = doc.add_paragraph(style="Normal")
     sdt_xml = parse_xml(
         f"""
         <w:sdt {nsdecls('w')}>
@@ -564,7 +568,8 @@ def _add_toc_sdt_block(doc: Document) -> None:
         </w:sdt>
         """
     )
-    doc._body._body.append(sdt_xml)
+    anchor._p.addnext(sdt_xml)
+    anchor._p.getparent().remove(anchor._p)
 
 
 class CaptionTracker:
@@ -601,9 +606,9 @@ class CaptionTracker:
 
 def _add_front_heading(doc: Document, title: str, page_break: bool = False) -> None:
     """Tiêu đề mục không đánh số chuẩn CS102: Normal 14pt, in hoa, đậm, căn giữa, trước 0pt, sau 18pt."""
-    if page_break:
-        doc.add_page_break()
     p = doc.add_paragraph(style="Normal")
+    if page_break:
+        p.paragraph_format.page_break_before = True
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(18)
@@ -679,6 +684,7 @@ def _add_cs102_table(
         p.paragraph_format.space_before = Pt(sp_pt)
         p.paragraph_format.space_after = Pt(sp_pt)
         p.paragraph_format.line_spacing = 1.2
+        p.paragraph_format.keep_with_next = True
         _set_run_font(p.add_run(h_text), size_pt=font_size_pt, bold=True, color_rgb=BLACK)
 
     for r_idx, row_vals in enumerate(rows):
@@ -1019,29 +1025,11 @@ def _add_front_matter_kltn(doc: Document) -> None:
     p_thx = doc.add_paragraph("Em xin chân thành cảm ơn!", style="DoanVB")
     p_thx.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
-    # 3.2. LỜI CAM ĐOAN
-    _add_front_heading(doc, "LỜI CAM ĐOAN", page_break=True)
-    doc.add_paragraph(
-        "Em xin cam đoan toàn bộ nội dung báo cáo, mã nguồn chương trình PySpark, bộ sinh dữ liệu mô phỏng, kịch bản kiểm thử tự động pytest và các số liệu thực nghiệm benchmark S/M/L trình bày trong đồ án là kết quả tự thực hiện và kiểm chứng trực tiếp của nhóm sinh viên thực hiện, không sao chép bất hợp pháp từ công trình của người khác.",
-        style="DoanVB",
-    )
-    doc.add_paragraph(
-        "Mọi tài liệu kỹ thuật, chuẩn mực thư viện mã nguồn mở và trợ lý lập trình AI được tham khảo trong quá trình thực hiện đều được trích dẫn, khai báo minh bạch tại Chương 6 và Danh mục Tài liệu tham khảo. Em xin hoàn toàn chịu trách nhiệm trước Nhà trường và Giảng viên hướng dẫn về tính trung thực của đồ án.",
-        style="DoanVB",
-    )
-    p_sig = doc.add_paragraph(style="Normal")
-    p_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_sig.paragraph_format.space_before = Pt(24)
-    _set_run_font(p_sig.add_run("Sinh viên thực hiện"), size_pt=13.0, bold=True)
-    p_sig.add_run().add_break()
-    p_sig.add_run().add_break()
-    _set_run_font(p_sig.add_run("Lê Hải Nam – MSV: A50403"), size_pt=13.0, bold=True)
-
-    # 3.3. MỤC LỤC TỰ ĐỘNG (Bọc trong Word SDT Table of Contents + dot leaders)
+    # 3.2. MỤC LỤC TỰ ĐỘNG (Bọc trong Word SDT Table of Contents + dot leaders, đặt ngay sau Lời cảm ơn)
     doc.add_page_break()
     _add_toc_sdt_block(doc)
 
-    # 3.4. DANH MỤC CHỮ VIẾT TẮT
+    # 3.3. DANH MỤC CHỮ VIẾT TẮT
     _add_front_heading(doc, "DANH MỤC CHỮ VIẾT TẮT", page_break=True)
     abbr_rows = [
         ["1", "AQE", "Adaptive Query Execution – Tối ưu kế hoạch thực thi động của Spark 3.5."],
@@ -1065,10 +1053,10 @@ def _add_front_matter_kltn(doc: Document) -> None:
         abbr_rows,
         col_widths_cm=[1.5, 3.0, 12.0],
         center_align_cols={0},
-        font_size_pt=13.0,
+        font_size_pt=12.0,
     )
 
-    # 3.5. DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH TỰ ĐỘNG
+    # 3.4. DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH TỰ ĐỘNG
     _add_front_heading(doc, "DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH", page_break=True)
     for label, seq_id in [("Bảng", "Bảng"), ("Hình", "Hình"), ("Đồ thị", "DoThi"), ("Ảnh", "Ảnh")]:
         p_lbl = doc.add_paragraph(style="Normal")
@@ -1086,22 +1074,7 @@ def _add_front_matter_kltn(doc: Document) -> None:
             italic=True,
         )
 
-    # 3.6. BẢNG PHÂN CÔNG NHIỆM VỤ (tách rõ LHP 261IS33002 & Nhóm 22)
-    _add_front_heading(doc, "BẢNG PHÂN CÔNG NHIỆM VỤ", page_break=True)
-    _add_cs102_table(
-        doc,
-        ["STT", "Họ và tên / Vai trò", "Khảo sát & Phân tích", "Thiết kế & Generator", "Lập trình Spark", "Kiểm thử & Benchmark", "Báo cáo & Slide"],
-        [
-            ["1", "Lê Hải Nam (A50403) – Trưởng nhóm", "x", "x", "x", "x", "x"],
-            ["2", "Thành viên nhóm – Phụ trách ETL Batch", "x", "", "x", "x", "x"],
-            ["3", "Thành viên nhóm – Phụ trách Stream & UI", "", "x", "x", "x", "x"],
-        ],
-        col_widths_cm=[1.2, 5.3, 2.0, 2.0, 2.0, 2.0, 2.0],
-        center_align_cols={0, 2, 3, 4, 5, 6},
-        font_size_pt=11.5,
-    )
-
-    # 3.7. LỜI MỞ ĐẦU (3 mục theo mẫu KLTN)
+    # 3.5. LỜI MỞ ĐẦU (3 mục theo mẫu KLTN, phù hợp bài làm cá nhân mỗi sinh viên 1 đề tài)
     _add_front_heading(doc, "LỜI MỞ ĐẦU", page_break=True)
 
     _add_leadin_doanvb(doc, "1. Tính cấp thiết của đề tài: ", "")
@@ -1110,7 +1083,7 @@ def _add_front_matter_kltn(doc: Document) -> None:
         style="DoanVB",
     )
     doc.add_paragraph(
-        "Đối với ban quản lý kinh doanh và bộ phận tiếp thị (Marketing), yêu cầu thực tiễn không chỉ dừng lại ở việc tổng hợp doanh thu cuối kỳ, mà đòi hỏi khả năng bóc tách chính xác điểm rời bỏ theo từng bước của phễu chuyển đổi phiên (Session Funnel), tách biệt doanh thu thuần đơn hoàn tất với các đơn bị hủy/hoàn tiền, phát hiện sớm nhóm sản phẩm thu hút nhiều lượt xem nhưng tỷ lệ mua thấp để tối ưu chiến dịch, đồng thời theo dõi lưu lượng truy cập theo cửa sổ 5 phút gần thời gian thực (Near Real-Time). Xuất phát từ bài toán đó cùng yêu cầu học phần CS330 – Dữ liệu lớn (Lớp học phần 261IS33002, Nhóm 22), nhóm thực hiện Đề tài 22: \"Phân tích hành vi mua sắm đa kênh trên nền tảng Apache Spark và HDFS\".",
+        "Đối với ban quản lý kinh doanh và bộ phận tiếp thị (Marketing), yêu cầu thực tiễn không chỉ dừng lại ở việc tổng hợp doanh thu cuối kỳ, mà đòi hỏi khả năng bóc tách chính xác điểm rời bỏ theo từng bước của phễu chuyển đổi phiên (Session Funnel), tách biệt doanh thu thuần đơn hoàn tất với các đơn bị hủy/hoàn tiền, phát hiện sớm nhóm sản phẩm thu hút nhiều lượt xem nhưng tỷ lệ mua thấp để tối ưu chiến dịch, đồng thời theo dõi lưu lượng truy cập theo cửa sổ 5 phút gần thời gian thực (Near Real-Time). Xuất phát từ bài toán đó cùng yêu cầu học phần CS330 – Dữ liệu lớn (Lớp học phần 261IS33002), sinh viên thực hiện Đề tài 22: \"Phân tích hành vi mua sắm đa kênh trên nền tảng Apache Spark và HDFS\".",
         style="DoanVB",
     )
 
@@ -1128,7 +1101,7 @@ def _add_front_matter_kltn(doc: Document) -> None:
 
     _add_leadin_doanvb(doc, "3. Bố cục báo cáo: ", "")
     doc.add_paragraph(
-        "Ngoài các trang bìa, lời cảm ơn, lời cam đoan, mục lục, danh mục minh họa và tài liệu tham khảo, nội dung chính của báo cáo được tổ chức chặt chẽ thành 6 chương kết hợp chuẩn Khóa luận tốt nghiệp và quy chuẩn CS102:",
+        "Ngoài các trang bìa, lời cảm ơn, mục lục, danh mục chữ viết tắt, danh mục bảng/hình/đồ thị/ảnh và tài liệu tham khảo, nội dung chính của báo cáo được tổ chức chặt chẽ thành 6 chương kết hợp chuẩn Khóa luận tốt nghiệp và quy chuẩn CS102:",
         style="DoanVB",
     )
     for ch in [
@@ -1251,7 +1224,7 @@ def build_report(output_docx: Path) -> None:
         "Dữ liệu lớn (Big Data) đề cập đến các tập dữ liệu có quy mô khối lượng vượt ngưỡng lưu trữ hoặc năng lực xử lý theo thời gian chấp nhận được của các hệ quản trị cơ sở dữ liệu đơn máy truyền thống, đồng thời phát sinh liên tục với cấu trúc đa dạng và độ nhiễu nhất định. Trong kỷ nguyên kinh tế số, giá trị cốt lõi của Big Data không nằm ở việc tích trữ dữ liệu thô mà nằm ở chuỗi chuyển hóa giá trị năm bước: Data (dữ liệu thô đa kênh) → Information (dữ liệu đã làm sạch và chuẩn hóa lược đồ) → Insight (phễu chuyển đổi, doanh thu thuần, sản phẩm kén mua) → Decision (tái phân bổ ngân sách quảng cáo, tối ưu trang sản phẩm) → Value (tăng trưởng doanh thu bền vững)."
     )
     p_vb(
-        "Đối chiếu trực tiếp vào Đề tài 22 – Phân tích hành vi mua sắm đa kênh, cả 5 đặc trưng kinh điển (5V) đều hiện hữu rõ nét và dẫn dắt trực tiếp quyết định lựa chọn kiến trúc công nghệ của nhóm như tổng hợp tại Bảng 1.1."
+        "Đối chiếu trực tiếp vào Đề tài 22 – Phân tích hành vi mua sắm đa kênh, cả 5 đặc trưng kinh điển (5V) đều hiện hữu rõ nét và dẫn dắt trực tiếp quyết định lựa chọn kiến trúc công nghệ của đồ án như tổng hợp tại Bảng 1.1."
     )
     cap.add_caption(doc, "Bảng", 1, "Phân tích đặc trưng 5V của Dữ liệu lớn trong Đề tài 22 và giải pháp kỹ thuật")
     _add_cs102_table(
@@ -1458,7 +1431,7 @@ def build_report(output_docx: Path) -> None:
             "Xuất đủ tệp phân mảnh JSONL/CSV, manifest.json và ground_truth.json với tổng doanh thu tính bằng số nguyên cents.",
             "Báo lỗi tham số CLI hoặc không đủ dung lượng đĩa; không ghi tệp Ground Truth hỏng.",
             [
-                "Kỹ sư dữ liệu chạy lệnh `python -m generator.generate_data --scale S/M/L --seed 42 --output <dir>`.",
+                "Kỹ sư dữ liệu chạy lệnh python -m generator.generate_data --scale S/M/L --seed 42 --output <dir>.",
                 "Hệ thống khởi tạo bảng 10.000 sản phẩm với giá niêm yết và phân bố mức độ hấp dẫn Skew 15%–1%.",
                 "Vòng lặp sinh theo từng lô 250.000 sự kiện: dựng chuỗi phiên hợp lý view → cart → purchase, nhân 3x lưu lượng ở 3 đợt Sale.",
                 "Tiêm có kiểm soát 1% trùng lặp, 1% thiếu product_id, 2% sự kiện trễ và sinh bảng order_item với 3 trạng thái.",
@@ -1466,7 +1439,7 @@ def build_report(output_docx: Path) -> None:
             ],
             [
                 "Tham số --batch-size hoặc --n <= 0: hệ thống dừng sớm và in thông báo hướng dẫn chuẩn CLI.",
-                "Chạy `verify_generated.py` đối chiếu độc lập: nếu sai lệch số bản ghi hoặc doanh thu thì trả mã lỗi khác 0.",
+                "Chạy verify_generated.py đối chiếu độc lập: nếu sai lệch số bản ghi hoặc doanh thu thì trả mã lỗi khác 0.",
             ],
         ),
         (
@@ -1671,26 +1644,26 @@ def build_report(output_docx: Path) -> None:
             ["click / order_item", "quarantine_records", "N : 1 (Dẫn xuất)", "Các bản ghi nguồn vi phạm ràng buộc được Job F01 cách ly sang bảng Quarantine kèm cột error_reason để kiểm toán."],
             ["Clean Tables", "serving_marts", "N : M (Tổng hợp)", "Từ 3 bảng Clean Parquet đọc ngược lại, các Job F01–F05 tổng hợp nên 5 bảng Serving Parquet đối chứng độc lập với ground_truth.json."],
         ],
-        col_widths_cm=[3.0, 3.2, 2.3, 8.0],
+        col_widths_cm=[2.8, 3.7, 2.3, 7.7],
         center_align_cols={2},
         font_size_pt=11.5,
     )
 
     doc.add_paragraph("Mô hình dữ liệu mức vật lý và các ràng buộc toàn vẹn", style="Heading 3")
     p_vb(
-        "Ở mức vật lý (Physical Storage Model), dữ liệu không nằm trong bảng RDBMS đơn máy mà được phân tầng trực tiếp trên hệ thống tệp phân tán HDFS (chế độ Docker: `hdfs://namenode:9000/cs330/project22/`) hoặc thư mục cục bộ tương đương (`data_lake/` ở chế độ Local) với chiến lược lưu trữ và ràng buộc toàn vẹn như sau:"
+        "Ở mức vật lý (Physical Storage Model), dữ liệu không nằm trong bảng RDBMS đơn máy mà được phân tầng trực tiếp trên hệ thống tệp phân tán HDFS (chế độ Docker: hdfs://namenode:9000/cs330/project22/) hoặc thư mục cục bộ tương đương (data_lake/ ở chế độ Local) với chiến lược lưu trữ và ràng buộc toàn vẹn như sau:"
     )
     p_tru("Cấu trúc thư mục vật lý phân tầng:")
-    p_cong("Tầng Raw (`/cs330/project22/raw/`): lưu nguyên bản `clicks/*.jsonl`, `order_items/*.csv`, `products/products.csv` bảo toàn dấu vết nguồn.")
-    p_cong("Tầng Clean (`/cs330/project22/clean/`): lưu định dạng Apache Parquet nén Snappy, phân vùng vật lý theo ngày (`clicks/event_date=YYYY-MM-DD/`, `order_items/order_date=YYYY-MM-DD/`, `products/`) kèm `repartition(date)` chống Small File Problem.")
-    p_cong("Tầng Quarantine (`/cs330/project22/quarantine/`): lưu Parquet các bản ghi lỗi kèm cột `error_reason` phục vụ đối soát chất lượng dữ liệu.")
-    p_cong("Tầng Serving & Checkpoint (`/cs330/project22/serving/` và `/checkpoints/f05_clicks_5m/`): lưu 5 bảng tổng hợp phục vụ Streamlit Dashboard và trạng thái offset/state của Spark Structured Streaming.")
+    p_cong("Tầng Raw (/cs330/project22/raw/): lưu nguyên bản clicks/*.jsonl, order_items/*.csv, products/products.csv bảo toàn dấu vết nguồn.")
+    p_cong("Tầng Clean (/cs330/project22/clean/): lưu định dạng Apache Parquet nén Snappy, phân vùng vật lý theo ngày (clicks/event_date=YYYY-MM-DD/, order_items/order_date=YYYY-MM-DD/, products/) kèm repartition(date) chống Small File Problem.")
+    p_cong("Tầng Quarantine (/cs330/project22/quarantine/): lưu Parquet các bản ghi lỗi kèm cột error_reason phục vụ đối soát chất lượng dữ liệu.")
+    p_cong("Tầng Serving & Checkpoint (/cs330/project22/serving/ và /checkpoints/f05_clicks_5m/): lưu 5 bảng tổng hợp phục vụ Streamlit Dashboard và trạng thái offset/state của Spark Structured Streaming.")
     p_tru("Hệ thống 5 nhóm ràng buộc toàn vẹn dữ liệu được thực thi tường minh trong PySpark:")
-    p_cong("Ràng buộc Khóa chính (Primary Key / Unique): duy nhất trên `product_id` (bảng product), `event_id` (bảng click) và cặp `(order_id, line_id)` (bảng order_item) bằng Window `row_number()`.")
-    p_cong("Ràng buộc Khóa ngoại (Foreign Key): mọi `product_id` trong `click` và `order_item` phải khớp tồn tại trong bảng `product` (kiểm tra bằng Broadcast Left Join).")
-    p_cong("Ràng buộc Not Null: bắt buộc không rỗng đối với các khóa chính, `user_id`, `session_id`, `event_time`, `ingest_time`, `order_time` và `product_id`.")
-    p_cong("Ràng buộc miền giá trị (Check Constraint): `event_type IN ('view','cart','purchase')`, `status IN ('completed','cancelled','refunded')`, `device IN ('mobile','desktop','tablet')`, `qty > 0`, `unit_price > 0`, `list_price > 0`.")
-    p_cong("Ràng buộc thời gian & chuẩn hóa tiền tệ: toàn bộ mốc thời gian lưu chuẩn ISO-8601 UTC; mọi phép tính doanh thu thuần dùng kiểu `DECIMAL(18, 2)` thay cho `DOUBLE`.")
+    p_cong("Ràng buộc Khóa chính (Primary Key / Unique): duy nhất trên product_id (bảng product), event_id (bảng click) và cặp (order_id, line_id) (bảng order_item) bằng Window row_number().")
+    p_cong("Ràng buộc Khóa ngoại (Foreign Key): mọi product_id trong click và order_item phải khớp tồn tại trong bảng product (kiểm tra bằng Broadcast Left Join).")
+    p_cong("Ràng buộc Not Null: bắt buộc không rỗng đối với các khóa chính, user_id, session_id, event_time, ingest_time, order_time và product_id.")
+    p_cong("Ràng buộc miền giá trị (Check Constraint): event_type IN ('view','cart','purchase'), status IN ('completed','cancelled','refunded'), device IN ('mobile','desktop','tablet'), qty > 0, unit_price > 0, list_price > 0.")
+    p_cong("Ràng buộc thời gian & chuẩn hóa tiền tệ: toàn bộ mốc thời gian lưu chuẩn ISO-8601 UTC; mọi phép tính doanh thu thuần dùng kiểu DECIMAL(18, 2) thay cho DOUBLE.")
 
     doc.add_paragraph("Đặc tả từ điển dữ liệu chi tiết các bảng nguồn và tầng Serving", style="Heading 3")
     p_vb(
@@ -1712,9 +1685,9 @@ def build_report(output_docx: Path) -> None:
             ["8", "channel", "STRING", "x", "6 kênh quảng cáo chuẩn", "Nguồn lưu lượng (organic, direct, google_ads, facebook_ads, tiktok_ads, email)."],
             ["9", "device", "STRING", "x", "mobile | desktop | tablet", "Loại thiết bị người dùng sử dụng để truy cập."],
         ],
-        col_widths_cm=[1.0, 2.4, 2.2, 1.5, 3.8, 5.6],
+        col_widths_cm=[1.3, 2.2, 2.7, 1.5, 3.7, 5.1],
         center_align_cols={0, 3},
-        font_size_pt=11.0,
+        font_size_pt=10.5,
     )
 
     cap.add_caption(doc, "Bảng", 3, "Chi tiết cấu trúc bảng dữ liệu chi tiết đơn hàng order_item (CSV)")
@@ -1730,11 +1703,11 @@ def build_report(output_docx: Path) -> None:
             ["6", "order_time", "TIMESTAMP", "x", "ISO-8601 UTC", "Thời điểm xác nhận đơn hàng (đổi UTC+7 khi tổng hợp)."],
             ["7", "qty", "INTEGER", "x", "> 0", "Số lượng sản phẩm mua (dòng <= 0 đưa vào Quarantine)."],
             ["8", "unit_price", "DECIMAL(18,2)", "x", "> 0 (khác list_price)", "Đơn giá thực bán sau khuyến mãi/biến động giá."],
-            ["9", "status", "STRING", "x", "completed|cancelled|refunded", "Chỉ dòng completed cộng doanh thu thuần F03."],
+            ["9", "status", "STRING", "x", "completed | cancelled | refunded", "Chỉ dòng completed cộng doanh thu thuần F03."],
         ],
-        col_widths_cm=[1.0, 2.3, 2.4, 1.5, 4.1, 5.2],
+        col_widths_cm=[1.3, 2.2, 2.8, 1.5, 3.9, 4.8],
         center_align_cols={0, 3},
-        font_size_pt=11.0,
+        font_size_pt=10.5,
     )
 
     cap.add_caption(doc, "Bảng", 3, "Chi tiết cấu trúc bảng product và tệp đối chứng ground_truth.json / manifest.json")
@@ -1748,8 +1721,8 @@ def build_report(output_docx: Path) -> None:
             ["ground_truth.json", "net_revenue_completed_cents", "INTEGER", "Tổng doanh thu thuần tính bằng số nguyên cents chống sai số float."],
             ["manifest.json", "seed, n_clicks, total_bytes", "JSON", "Lưu thông số tái lập quy mô S/M/L và thống kê tệp đầu ra."],
         ],
-        col_widths_cm=[3.0, 4.2, 2.5, 6.8],
-        font_size_pt=12.0,
+        col_widths_cm=[3.5, 4.5, 2.3, 6.2],
+        font_size_pt=11.5,
     )
 
     cap.add_caption(doc, "Bảng", 3, "Thiết kế 5 bảng Parquet tầng Serving phục vụ Streamlit Dashboard")
@@ -1763,9 +1736,9 @@ def build_report(output_docx: Path) -> None:
             ["f04_top_low_conversion", "F04", "product_id, category, list_price, view_sessions (>=100), conversion_rate", "Tab 3: Top sản phẩm kén mua & Device."],
             ["f05_stream_clicks_5m", "F05", "window_start_utc, window_start_vn, channel, click_count", "Tab 4: Lưu lượng Click 5 phút NRT."],
         ],
-        col_widths_cm=[4.0, 1.6, 6.3, 4.6],
+        col_widths_cm=[4.5, 1.5, 6.1, 4.4],
         center_align_cols={1},
-        font_size_pt=11.5,
+        font_size_pt=11.0,
     )
 
     doc.add_paragraph("Thiết kế bộ sinh dữ liệu mô phỏng (Generator CLI) và Ground Truth", style="Heading 2")
@@ -1787,7 +1760,7 @@ def build_report(output_docx: Path) -> None:
             ["M (50%)", "5.000.000", "100.000", "10.000", "211.342", "1.109,55 MB", "Kiểm chứng khả năng mở rộng tuyến tính mức trung."],
             ["L (100%)", "10.000.000", "100.000", "10.000", "424.656", "2.219,25 MB", "Benchmark quy mô đích 100% theo đặc tả Đề tài 22."],
         ],
-        col_widths_cm=[1.9, 2.3, 1.9, 1.8, 2.1, 2.4, 4.1],
+        col_widths_cm=[1.8, 2.2, 1.8, 2.0, 2.1, 2.4, 4.2],
         right_align_cols={1, 2, 3, 4, 5},
         font_size_pt=11.0,
     )
@@ -1824,7 +1797,7 @@ def build_report(output_docx: Path) -> None:
             ["click", "7", "channel hoặc device ngoài danh mục chuẩn", "invalid_channel_or_device"],
             ["order_item", "1–4", "Thiếu PK, order_ts lỗi, qty <= 0, unit_price <= 0, status sai, FK product sai", "null_pk / invalid_qty / invalid_price / invalid_status / invalid_product_fk"],
         ],
-        col_widths_cm=[2.1, 2.0, 7.6, 4.8],
+        col_widths_cm=[2.4, 1.9, 7.4, 4.8],
         center_align_cols={1},
         font_size_pt=11.5,
     )
@@ -1849,19 +1822,19 @@ def build_report(output_docx: Path) -> None:
         "Tương tự phương pháp kiểm chứng ràng buộc cơ sở dữ liệu (vi phạm Not Null, Check, Khóa ngoại, Khóa chính), hệ thống F01 xử lý tường minh 4 nhóm lỗi tiêu biểu như sau:"
     )
     p_tru("Tình huống 1 – Vi phạm ràng buộc Not Null (thiếu product_id ở view/cart):")
-    p_cong("Bản ghi mẫu: `{\"event_id\":\"E09\",\"event_type\":\"view\",\"product_id\":null,\"channel\":\"organic\"}`.")
-    p_cong("Giải thích xử lý: Trường `product_id` bắt buộc để liên kết danh mục sản phẩm cho F04; F01 gắn nhãn `error_reason = 'null_product_id'` và chuyển sang Quarantine thay vì xóa im lặng.")
+    p_cong("Bản ghi mẫu: {\"event_id\": \"E09\", \"event_type\": \"view\", \"product_id\": null, \"channel\": \"organic\"}.")
+    p_cong("Giải thích xử lý: Trường product_id bắt buộc để liên kết danh mục sản phẩm cho F04; F01 gắn nhãn error_reason = 'null_product_id' và chuyển sang Quarantine thay vì xóa im lặng.")
     p_tru("Tình huống 2 – Vi phạm ràng buộc Khóa ngoại (Foreign Key):")
-    p_cong("Bản ghi mẫu: `order_id='O05', line_id=1, product_id='P999', qty=1, unit_price=50.00, status='completed'`.")
-    p_cong("Giải thích xử lý: Khi thực hiện Left Broadcast Join với bảng `product`, mã `'P999'` không tồn tại trong danh mục (`prod_check IS NULL`); F01 gán `error_reason = 'invalid_product_fk'` và cách ly vào Quarantine để không làm sai lệch doanh thu theo ngành hàng.")
+    p_cong("Bản ghi mẫu: order_id = 'O05', line_id = 1, product_id = 'P999', qty = 1, unit_price = 50.00, status = 'completed'.")
+    p_cong("Giải thích xử lý: Khi thực hiện Left Broadcast Join với bảng product, mã 'P999' không tồn tại trong danh mục (prod_check IS NULL); F01 gán error_reason = 'invalid_product_fk' và cách ly vào Quarantine để không làm sai lệch doanh thu theo ngành hàng.")
     p_tru("Tình huống 3 – Vi phạm ràng buộc miền giá trị (Check Constraint):")
-    p_cong("Bản ghi mẫu: `order_id='O04', line_id=1, product_id='P01', qty=0, unit_price=80.00, status='completed'`.")
-    p_cong("Giải thích xử lý: Điều kiện kiểm tra yêu cầu số lượng `qty > 0` và đơn giá `unit_price > 0`; bản ghi `qty = 0` bị gán `error_reason = 'invalid_qty'` và đưa vào Quarantine.")
+    p_cong("Bản ghi mẫu: order_id = 'O04', line_id = 1, product_id = 'P01', qty = 0, unit_price = 80.00, status = 'completed'.")
+    p_cong("Giải thích xử lý: Điều kiện kiểm tra yêu cầu số lượng qty > 0 và đơn giá unit_price > 0; bản ghi qty = 0 bị gán error_reason = 'invalid_qty' và đưa vào Quarantine.")
     p_tru("Tình huống 4 – Vi phạm tính duy nhất Khóa chính (Duplicate):")
-    p_cong("Bản ghi mẫu: hai sự kiện cùng `event_id='E01'` có `ingest_time` lần lượt là `10:00:01Z` và `10:00:05Z`.")
-    p_cong("Giải thích xử lý: Cả hai đều hợp lệ về định dạng nên đi qua bước Window `partitionBy('event_id').orderBy('ingest_ts')`; bản ghi đến sớm hơn (`_rn == 1`) vào bảng Clean, bản ghi đến sau (`_rn == 2`) được đếm vào `duplicate_count` bảo toàn 100% đẳng thức `Raw = Clean + Quarantine + Dup`.")
+    p_cong("Bản ghi mẫu: hai sự kiện cùng event_id = 'E01' có ingest_time lần lượt là 10:00:01Z và 10:00:05Z.")
+    p_cong("Giải thích xử lý: Cả hai đều hợp lệ về định dạng nên đi qua bước Window partitionBy('event_id').orderBy('ingest_ts'); bản ghi đến sớm hơn (_rn == 1) vào bảng Clean, bản ghi đến sau (_rn == 2) được đếm vào duplicate_count bảo toàn 100% đẳng thức Raw = Clean + Quarantine + Dup.")
 
-    doc.add_paragraph("Thuật toán phân tích Batch F02, F03 và F04 (Window, Higher-Order & JOIN)", style="Heading 2")
+    doc.add_paragraph("Thuật toán phân tích Batch F02, F03 và F04 (Higher-Order & JOIN)", style="Heading 2")
 
     doc.add_paragraph("F02 – Session Funnel 1 Shuffle bằng Higher-Order Functions", style="Heading 3")
     p_vb(
@@ -1895,34 +1868,34 @@ def build_report(output_docx: Path) -> None:
         ),
         size_pt=13.0,
     )
-    p_tru("Left Outer Join giữa `orders_clean` và bảng ánh xạ `(session_id → channel)` rút gọn từ `clicks_clean`: bảo toàn 100% đơn hàng hoàn tất ngay cả khi phiên click tương ứng bị thiếu hoặc cách ly, gán kênh mặc định `'unknown'` nếu khuyết.")
+    p_tru("Left Outer Join giữa orders_clean và bảng ánh xạ (session_id → channel) rút gọn từ clicks_clean: bảo toàn 100% đơn hàng hoàn tất ngay cả khi phiên click tương ứng bị thiếu hoặc cách ly, gán kênh mặc định 'unknown' nếu khuyết.")
     p_bj = doc.add_paragraph(style="Style Trừ")
     _add_footnote(
         p_bj,
         5,
-        "Broadcast Hash Join với bảng danh mục `products_clean` để lấy `category`",
+        "Broadcast Hash Join với bảng danh mục products_clean để lấy category",
         "Broadcast Hash Join sao chép bảng nhỏ (products_clean ~10.000 dòng, < 1 MB) vào RAM mỗi Executor để join tại chỗ mà không phát sinh pha Shuffle tốn kém trên bảng lớn.",
         footnotes,
     )
     _set_run_font(
         p_bj.add_run(
-            ": tránh hoàn toàn pha SortMergeJoin gây Shuffle mạng, sau đó chuyển `order_time` sang múi giờ `Asia/Ho_Chi_Minh` và đối chứng khớp tuyệt đối 100,00% tới từng cent với `ground_truth.json`."
+            ": tránh hoàn toàn pha SortMergeJoin gây Shuffle mạng, sau đó chuyển order_time sang múi giờ Asia/Ho_Chi_Minh và đối chứng khớp tuyệt đối 100,00% tới từng cent với ground_truth.json."
         ),
         size_pt=13.0,
     )
 
     doc.add_paragraph("F04 – Phân tích sản phẩm xem nhiều nhưng tỷ lệ mua thấp", style="Heading 3")
     p_vb(
-        "Job F04 nhóm `clicks_clean` theo bộ khóa `(product_id, session_id, channel, device)` nhằm tránh một khách hàng tải lại trang nhiều lần làm sai lệch lượt xem sản phẩm. Ở bước tổng hợp theo `product_id`, hệ thống đếm số phiên có xem (`view_sessions`) và số phiên có mua hợp lệ (`purchase_sessions`), áp dụng bộ lọc tối thiểu `view_sessions >= 100` để loại trừ nhiễu thống kê mẫu nhỏ, nối Broadcast lấy `category`/`list_price` và sắp xếp ưu tiên sản phẩm có tỷ lệ chuyển đổi mua thấp nhất kèm lượt xem lớn nhất. Song song đó, hệ thống xuất bảng phân rã hiệu suất chuyển đổi theo Channel × Device phục vụ bộ phận Marketing."
+        "Job F04 nhóm clicks_clean theo bộ khóa (product_id, session_id, channel, device) nhằm tránh một khách hàng tải lại trang nhiều lần làm sai lệch lượt xem sản phẩm. Ở bước tổng hợp theo product_id, hệ thống đếm số phiên có xem (view_sessions) và số phiên có mua hợp lệ (purchase_sessions), áp dụng bộ lọc tối thiểu view_sessions >= 100 để loại trừ nhiễu thống kê mẫu nhỏ, nối Broadcast lấy category/list_price và sắp xếp ưu tiên sản phẩm có tỷ lệ chuyển đổi mua thấp nhất kèm lượt xem lớn nhất. Song song đó, hệ thống xuất bảng phân rã hiệu suất chuyển đổi theo Channel × Device phục vụ bộ phận Marketing."
     )
 
     doc.add_paragraph("Thuật toán F05 – Spark Structured Streaming và Streamlit Dashboard", style="Heading 2")
     p_vb(
         "Nhánh xử lý luồng (src/jobs/f05_structured_streaming.py và f05_stream_producer.py) giải quyết đồng thời 3 bài toán cốt lõi của Streaming hiện đại:"
     )
-    p_tru("Xử lý dữ liệu đến muộn bằng Event-Time & Watermark: gom nhóm theo `window('event_ts', '5 minutes')` kết hợp `withWatermark('event_ts', '10 minutes')` và `dropDuplicates(['event_id', 'event_ts'])`, cho phép cập nhật chính xác 2% bản ghi đến muộn đồng thời tự giải phóng state cũ khỏi RAM.")
-    p_tru("Chống nhân đôi số liệu khi chạy lại (Idempotent Checkpoint): cấu hình `option('checkpointLocation', ...)` và cài đặt hàm `foreachBatch` hợp nhất kết quả micro-batch vào bảng đích Parquet theo khóa duy nhất `(window_start_utc, window_end_utc, channel)` bằng thao tác ghi đè nguyên tử.")
-    p_tru("Trực quan hóa đa chiều trên Streamlit Dashboard (`src/dashboard/app.py`): đọc trực tiếp 5 bảng Serving Parquet, tự động quy đổi UTC sang `Asia/Ho_Chi_Minh (UTC+7)`, cung cấp bộ lọc động Ngày và Kênh đồng bộ trên toàn bộ 5 Tab phân tích.")
+    p_tru("Xử lý dữ liệu đến muộn bằng Event-Time & Watermark: gom nhóm theo window('event_ts', '5 minutes') kết hợp withWatermark('event_ts', '10 minutes') và dropDuplicates(['event_id', 'event_ts']), cho phép cập nhật chính xác 2% bản ghi đến muộn đồng thời tự giải phóng state cũ khỏi RAM.")
+    p_tru("Chống nhân đôi số liệu khi chạy lại (Idempotent Checkpoint): cấu hình option('checkpointLocation', ...) và cài đặt hàm foreachBatch hợp nhất kết quả micro-batch vào bảng đích Parquet theo khóa duy nhất (window_start_utc, window_end_utc, channel) bằng thao tác ghi đè nguyên tử.")
+    p_tru("Trực quan hóa đa chiều trên Streamlit Dashboard (src/dashboard/app.py): đọc trực tiếp 5 bảng Serving Parquet, tự động quy đổi UTC sang Asia/Ho_Chi_Minh (UTC+7), cung cấp bộ lọc động Ngày và Kênh đồng bộ trên toàn bộ 5 Tab phân tích.")
 
     # ==========================================================================
     # CHƯƠNG 5. KIỂM THỬ, THỰC NGHIỆM BENCHMARK VÀ ĐÁNH GIÁ HIỆU NĂNG
@@ -1931,7 +1904,7 @@ def build_report(output_docx: Path) -> None:
 
     doc.add_paragraph("Kiểm thử đơn vị tự động (Unit Test Pytest)", style="Heading 2")
     p_vb(
-        "Để xác minh tính đúng đắn tuyệt đối của logic lập trình trước khi mở rộng lên 10 triệu bản ghi, nhóm xây dựng bộ dữ liệu kiểm thử tính tay nhỏ gồm đúng 20 sự kiện click và 7 dòng order_item bao phủ đầy đủ mọi tình huống biên (thiếu product_id, lỗi khóa ngoại, sự kiện trùng lặp, sự kiện đến muộn 180 giây, phiên sai thứ tự cart trước view, phiên mua lặp 2 lần, đơn cancelled/refunded, ngưỡng lọc F04 và restart checkpoint F05) tại tests/test_pipeline_f01_f04.py."
+        "Để xác minh tính đúng đắn tuyệt đối của logic lập trình trước khi mở rộng lên 10 triệu bản ghi, đồ án xây dựng bộ dữ liệu kiểm thử tính tay nhỏ gồm đúng 20 sự kiện click và 7 dòng order_item bao phủ đầy đủ mọi tình huống biên (thiếu product_id, lỗi khóa ngoại, sự kiện trùng lặp, sự kiện đến muộn 180 giây, phiên sai thứ tự cart trước view, phiên mua lặp 2 lần, đơn cancelled/refunded, ngưỡng lọc F04 và restart checkpoint F05) tại tests/test_pipeline_f01_f04.py."
     )
     cap.add_caption(doc, "Bảng", 5, "Kết quả thực thi bộ kiểm thử tự động Pytest trên bộ dữ liệu tính tay (6/6 PASSED)")
     _add_cs102_table(
@@ -1945,21 +1918,21 @@ def build_report(output_docx: Path) -> None:
             ["test_f04_low_conversion_threshold", "F04 Ngưỡng lọc >= 100", "P02 (0.00) < P01 (0.25) ở ngưỡng 2; lọc sạch ở ngưỡng 100", "PASSED"],
             ["test_f05_streaming_checkpoint_replay", "F05 Watermark & Restart", "Drop sự kiện trễ > 10p, khử trùng ES1, restart giữ đúng 3 clicks", "PASSED"],
         ],
-        col_widths_cm=[4.8, 3.6, 6.3, 1.8],
+        col_widths_cm=[5.0, 3.4, 6.0, 2.1],
         center_align_cols={3},
-        font_size_pt=11.0,
+        font_size_pt=10.5,
     )
     _add_image_centered(doc, fig_dir / "img_4_5_cli_pytest_running.png", width_cm=15.6)
     cap.add_caption(doc, "Ảnh", 5, "Kết quả chạy thật bộ kiểm thử tự động pytest (6/6 PASSED) và đối chứng Ground Truth mức S")
 
     doc.add_paragraph("Kiểm thử triển khai trên cụm Docker HDFS thật", style="Heading 2")
     p_vb(
-        "Bên cạnh môi trường local, nhóm đã vận hành đầy đủ cụm 5 container Docker Compose (cs330_namenode, cs330_datanode, cs330_kafka đều đạt trạng thái healthy cùng cs330_spark_app và cs330_dashboard) và chạy trực tiếp Job F01 và F02–F04 ghi/đọc trên kho HDFS thật (hdfs://namenode:9000/cs330/project22/) với bộ dữ liệu mẫu data_sample (5.000 clicks, 212 order_items). Kết quả kiểm chứng trực tiếp từ nhật ký thực thi cho thấy:"
+        "Bên cạnh môi trường local, sinh viên đã vận hành đầy đủ cụm 5 container Docker Compose (cs330_namenode, cs330_datanode, cs330_kafka đều đạt trạng thái healthy cùng cs330_spark_app và cs330_dashboard) và chạy trực tiếp Job F01 và F02–F04 ghi/đọc trên kho HDFS thật (hdfs://namenode:9000/cs330/project22/) với bộ dữ liệu mẫu data_sample (5.000 clicks, 212 order_items). Kết quả kiểm chứng trực tiếp từ nhật ký thực thi cho thấy:"
     )
     p_tru("Job F01 (--mode docker): Spark Init = 3,72 giây, Processing = 60,11 giây; bảo toàn tuyệt đối Clicks: 5.000 = 4.892 clean + 58 quarantine + 50 duplicate; Orders: 212 = 208 clean + 2 quarantine + 2 duplicate; nén Raw 1,114 MB (5 tệp) xuống Clean Parquet 0,871 MB; toàn bộ 9/9 cờ đối chứng Ground Truth đạt True.")
     p_tru("Job F02–F04 (--mode docker): Spark Init = 2,96 giây, Processing = 15,56 giây; Session Funnel đạt 2.192 view → 486 cart → 129 purchase; Doanh thu thuần F03 đạt chính xác $26,673.28 khớp 100,00% Ground Truth ($26,673.28) trên cả tổng toàn cục, theo từng kênh, từng ngành hàng và phễu; phát hiện đúng 2 sản phẩm đạt ngưỡng >= 100 view sessions.")
 
-    doc.add_paragraph("Thực nghiệm Benchmark Batch đa quy mô S / M / L (Trước vs Sau tối ưu)", style="Heading 2")
+    doc.add_paragraph("Thực nghiệm Benchmark Batch S / M / L (Trước vs Sau tối ưu)", style="Heading 2")
     p_vb(
         f"Thực nghiệm đo hiệu năng được tiến hành lặp lại {bench['repeats_per_config']} lần cho mỗi cấu hình trên cả 3 quy mô S (1M clicks), M (5M clicks) và L (10M clicks) ở chế độ mô phỏng đơn máy ({specs['logical_cores']} luồng CPU, {specs['ram_gb']:.2f} GB RAM), tách riêng thời gian khởi tạo (Init) và thời gian xử lý truy vấn (Processing) lấy giá trị trung vị (Median). Truy vấn so sánh lọc dữ liệu 30 ngày trong 90 ngày và nối bảng product: cấu hình Trước tối ưu đọc trực tiếp JSON/CSV thô kết hợp SortMergeJoin; cấu hình Sau tối ưu đọc Clean Parquet có Partition Pruning theo event_date kết hợp BroadcastHashJoin."
     )
@@ -2027,7 +2000,7 @@ def build_report(output_docx: Path) -> None:
     )
 
     p_vb(
-        "Phân tích Physical Explain Plan (reports/explain_plans.txt) xác nhận rõ nguyên nhân tăng tốc từ 1,91x (Mức S) lên 2,94x (Mức M) và đạt 4,18x ở quy mô L (10 triệu clicks, giảm từ 13,03 giây xuống 3,12 giây): ở phương án Trước tối ưu, Spark buộc phải quét toàn bộ 90 ngày dữ liệu JSON (`PartitionFilters: []`), thực hiện 2 pha `Exchange hashpartitioning(..., 36)` và sắp xếp `SortMergeJoin`. Ngược lại, ở phương án Sau tối ưu, Spark áp dụng `PartitionFilters: [event_date >= 2026-02-01, event_date <= 2026-03-02]` (cắt bỏ 2/3 lượng đĩa cần đọc), giải mã cột theo lô (`Batched: true`) và thay thế hoàn toàn Shuffle bằng `BroadcastHashJoin`."
+        "Phân tích Physical Explain Plan (reports/explain_plans.txt) xác nhận rõ nguyên nhân tăng tốc từ 1,91x (Mức S) lên 2,94x (Mức M) và đạt 4,18x ở quy mô L (10 triệu clicks, giảm từ 13,03 giây xuống 3,12 giây): ở phương án Trước tối ưu, Spark buộc phải quét toàn bộ 90 ngày dữ liệu JSON (PartitionFilters: []), thực hiện 2 pha Exchange hashpartitioning(..., 36) và sắp xếp SortMergeJoin. Ngược lại, ở phương án Sau tối ưu, Spark áp dụng PartitionFilters: [event_date >= 2026-02-01, event_date <= 2026-03-02] (cắt bỏ 2/3 lượng đĩa cần đọc), giải mã cột theo lô (Batched: true) và thay thế hoàn toàn Shuffle bằng BroadcastHashJoin."
     )
     _add_image_centered(doc, fig_dir / "chart_4_1_batch_sml_runtime.png", width_cm=14.8)
     cap.add_caption(doc, "Đồ thị", 5, "So sánh Median Query Processing Time Trước vs Sau tối ưu trên 3 quy mô S / M / L")
@@ -2039,10 +2012,10 @@ def build_report(output_docx: Path) -> None:
     s_b = batches[0]
     ineff = s_b["ineffective_optimization"]
     p_vb(
-        f"Theo yêu cầu đánh giá khách quan của học phần, nhóm tiến hành thử nghiệm thêm một cấu hình tối ưu sai cách trên Mức S (1.000.000 clicks, lọc 30 ngày): ép phân chia 256 phân vùng bằng `.repartition(256)` kết hợp `.cache()` trên một DataFrame chỉ được sử dụng đúng một lần rồi giải phóng. Kết quả đo lặp 3 lần cho thời gian trung vị tăng vọt lên {ineff['median_proc_sec']:.3f} giây — chậm hơn gấp {ineff['median_proc_sec']/s_b['optimized']['median_proc_sec']:.2f} lần so với cấu hình tối ưu chuẩn ({s_b['optimized']['median_proc_sec']:.3f} giây) và thậm chí chậm hơn cả cấu hình Baseline thô ({s_b['baseline']['median_proc_sec']:.3f} giây)."
+        f"Theo yêu cầu đánh giá khách quan của học phần, đồ án tiến hành thử nghiệm thêm một cấu hình tối ưu sai cách trên Mức S (1.000.000 clicks, lọc 30 ngày): ép phân chia 256 phân vùng bằng repartition(256) kết hợp cache() trên một DataFrame chỉ được sử dụng đúng một lần rồi giải phóng. Kết quả đo lặp 3 lần cho thời gian trung vị tăng vọt lên {ineff['median_proc_sec']:.3f} giây — chậm hơn gấp {ineff['median_proc_sec']/s_b['optimized']['median_proc_sec']:.2f} lần so với cấu hình tối ưu chuẩn ({s_b['optimized']['median_proc_sec']:.3f} giây) và thậm chí chậm hơn cả cấu hình Baseline thô ({s_b['baseline']['median_proc_sec']:.3f} giây)."
     )
     p_tru("Nguyên nhân 1 (Over-Shuffling & Task Overhead): tập dữ liệu 30 ngày Mức S sau nén chỉ khoảng ~15 MB; việc ép chia 256 phân vùng buộc Spark phát sinh một vòng Shuffle toàn phần qua bộ đệm và tạo 256 tác vụ nhỏ li ti trên 18 lõi CPU.")
-    p_tru("Nguyên nhân 2 (Single-Use Cache Overhead): gọi `.cache()` buộc Spark phải tuần tự hóa (serialize) và lưu trữ toàn bộ dữ liệu vào Storage Memory của Executor, nhưng truy vấn chỉ duyệt qua đúng 1 lần nên không hề thu hồi được lợi ích tái sử dụng.")
+    p_tru("Nguyên nhân 2 (Single-Use Cache Overhead): gọi cache() buộc Spark phải tuần tự hóa (serialize) và lưu trữ toàn bộ dữ liệu vào Storage Memory của Executor, nhưng truy vấn chỉ duyệt qua đúng 1 lần nên không hề thu hồi được lợi ích tái sử dụng.")
     _add_image_centered(doc, fig_dir / "chart_4_3_ineffective_opt.png", width_cm=14.8)
     cap.add_caption(doc, "Đồ thị", 5, "Minh họa trường hợp tối ưu không hiệu quả (repartition 256 + single-use cache) ở Mức S")
 
@@ -2082,7 +2055,7 @@ def build_report(output_docx: Path) -> None:
     )
 
     p_vb(
-        "Đối với nhánh xử lý luồng F05, thực nghiệm được tiến hành ở hai mức tốc độ phát sự kiện đầu vào là 100 event/s (3.000 sự kiện) và 300 event/s (6.000 sự kiện) thu thập trực tiếp từ nhật ký `query.recentProgress` (reports/f05_stream_progress.jsonl) tổng hợp tại Bảng 5.6 và Đồ thị 5.6."
+        "Đối với nhánh xử lý luồng F05, thực nghiệm được tiến hành ở hai mức tốc độ phát sự kiện đầu vào là 100 event/s (3.000 sự kiện) và 300 event/s (6.000 sự kiện) thu thập trực tiếp từ nhật ký query.recentProgress (reports/f05_stream_progress.jsonl) tổng hợp tại Bảng 5.6 và Đồ thị 5.6."
     )
     cap.add_caption(doc, "Bảng", 5, "Kết quả Benchmark Spark Structured Streaming ở 2 tốc độ phát (100 ev/s và 300 ev/s)")
     _add_cs102_table(
@@ -2099,9 +2072,9 @@ def build_report(output_docx: Path) -> None:
             ]
             for s in streams
         ],
-        col_widths_cm=[2.4, 2.6, 3.1, 2.8, 3.0, 2.6],
+        col_widths_cm=[2.2, 2.4, 3.0, 2.7, 2.9, 3.3],
         right_align_cols={1, 2, 3, 4, 5},
-        font_size_pt=11.5,
+        font_size_pt=11.0,
     )
     p_vb(
         "Khi tăng tốc độ phát từ 100 ev/s lên 300 ev/s, thông lượng xử lý trung bình tăng gấp 3,71 lần (từ 32,72 ev/s lên 121,54 ev/s) do mỗi micro-batch gom được nhiều sự kiện hơn (backlog đỉnh 3.708 dòng), giúp khấu hao chi phí I/O cố định (~24–29 giây/batch) của thao tác ghi đè Parquet qua foreachBatch trên hệ thống tệp cục bộ Windows. Số bản ghi bị loại bỏ bởi watermark bằng 0 chứng minh ngưỡng 10 phút thu nhận trọn vẹn luồng sự kiện đến muộn."
@@ -2165,7 +2138,7 @@ def build_report(output_docx: Path) -> None:
 
     doc.add_paragraph("Khai báo sử dụng công cụ AI và minh chứng cá nhân", style="Heading 2")
     p_vb(
-        "Trong quá trình thực hiện đồ án, nhóm có sử dụng trợ lý lập trình AI nhằm tham khảo cấu trúc chuẩn hóa API PySpark, tối ưu vector hóa bộ sinh dữ liệu NumPy và tự động hóa kiểm thử định dạng tài liệu. Toàn bộ mã nguồn trong kho GitHub (https://github.com/camcam221/CS330_261IS33002_Nhom22_Project22), bộ kiểm thử tự động pytest (6/6 PASSED), quá trình chạy cụm Docker Compose HDFS, ảnh chụp Dashboard và số liệu Benchmark S/M/L đều do sinh viên trực tiếp vận hành, kiểm chứng độc lập trên máy tính cá nhân và làm chủ hoàn toàn thuật toán."
+        "Trong quá trình thực hiện đồ án, sinh viên có sử dụng trợ lý lập trình AI nhằm tham khảo cấu trúc chuẩn hóa API PySpark, tối ưu vector hóa bộ sinh dữ liệu NumPy và tự động hóa kiểm thử định dạng tài liệu. Toàn bộ mã nguồn trong kho GitHub (https://github.com/camcam221/CS330_261IS33002_Nhom22_Project22), bộ kiểm thử tự động pytest (6/6 PASSED), quá trình chạy cụm Docker Compose HDFS, ảnh chụp Dashboard và số liệu Benchmark S/M/L đều do sinh viên Lê Hải Nam (MSV: A50403) trực tiếp vận hành, kiểm chứng độc lập trên máy tính cá nhân và làm chủ hoàn toàn thuật toán."
     )
 
     # ==========================================================================
