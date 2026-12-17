@@ -530,6 +530,7 @@ def _add_toc_sdt_block(doc: Document) -> None:
         f"""
         <w:sdt {nsdecls('w')}>
           <w:sdtPr>
+            <w:alias w:val="Mục lục"/>
             <w:docPartObj>
               <w:docPartGallery w:val="Table of Contents"/>
               <w:docPartUnique/>
@@ -572,8 +573,67 @@ def _add_toc_sdt_block(doc: Document) -> None:
     anchor._p.getparent().remove(anchor._p)
 
 
+def _add_tof_sdt_block(doc: Document, heading_title: str, alias_name: str, caption_label: str, page_break: bool = False) -> None:
+    """
+    Chèn khối Danh mục tự động (Bảng / Hình / Đồ thị / Ảnh) bọc trong Word Content Control (w:sdt Table of Contents)
+    tại ĐÚNG vị trí hiện tại để hiển thị hộp tự cập nhật 'Cập nhật Bảng / Update Table' hệt như Mục lục chính.
+    """
+    anchor = doc.add_paragraph(style="Normal")
+    pb_xml = "<w:pageBreakBefore/>" if page_break else ""
+    sdt_xml = parse_xml(
+        f"""
+        <w:sdt {nsdecls('w')}>
+          <w:sdtPr>
+            <w:alias w:val="{alias_name}"/>
+            <w:docPartObj>
+              <w:docPartGallery w:val="Table of Contents"/>
+              <w:docPartUnique/>
+            </w:docPartObj>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:p>
+              <w:pPr>
+                <w:pStyle w:val="Normal"/>
+                {pb_xml}
+                <w:jc w:val="center"/>
+                <w:keepNext/>
+                <w:spacing w:before="120" w:after="240" w:line="312" w:lineRule="auto"/>
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  <w:rFonts w:ascii="{FONT_NAME}" w:hAnsi="{FONT_NAME}" w:cs="{FONT_NAME}" w:eastAsia="{FONT_NAME}"/>
+                  <w:b/><w:caps/><w:color w:val="000000"/><w:sz w:val="28"/><w:szCs w:val="28"/>
+                </w:rPr>
+                <w:t>{heading_title}</w:t>
+              </w:r>
+            </w:p>
+            <w:p>
+              <w:pPr><w:pStyle w:val="TableofFigures"/></w:pPr>
+              <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+              <w:r><w:instrText xml:space="preserve"> TOC \\h \\z \\c "{caption_label}" </w:instrText></w:r>
+              <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+              <w:r>
+                <w:rPr>
+                  <w:rFonts w:ascii="{FONT_NAME}" w:hAnsi="{FONT_NAME}" w:cs="{FONT_NAME}" w:eastAsia="{FONT_NAME}"/>
+                  <w:i/><w:color w:val="000000"/><w:sz w:val="26"/>
+                </w:rPr>
+                <w:t>[Danh mục tự động {caption_label} sẽ được cập nhật khi mở Word]</w:t>
+              </w:r>
+              <w:r><w:fldChar w:fldCharType="end"/></w:r>
+            </w:p>
+          </w:sdtContent>
+        </w:sdt>
+        """
+    )
+    anchor._p.addnext(sdt_xml)
+    anchor._p.getparent().remove(anchor._p)
+
+
 class CaptionTracker:
-    """Theo dõi thứ tự Caption tự động chuẩn CS102 (Bảng X.Y, Hình X.Y, Đồ thị X.Y, Ảnh X.Y)."""
+    """
+    Theo dõi và chèn Caption tự động 100% chuẩn CS102 Word (STYLEREF 1 \\s + SEQ <Nhãn> \\* ARABIC \\s 1),
+    khớp hoàn toàn với cơ chế Insert Caption -> Include chapter number của Microsoft Word.
+    """
 
     def __init__(self) -> None:
         self.seen_in_chapter: Set[Tuple[int, str]] = set()
@@ -583,14 +643,13 @@ class CaptionTracker:
         key = (chapter_num, label)
         is_first_in_chap = key not in self.seen_in_chapter
         self.seen_in_chapter.add(key)
-        seq_id = "DoThi" if label == "Đồ thị" else label
+        # Word tự động thay khoảng trắng trong nhãn Caption thành dấu gạch dưới trong trường SEQ (vd: "Đồ thị" -> "Đồ_thị")
+        seq_id = label.replace(" ", "_")
 
         if is_first_in_chap:
             self.counters[label] = 1
-            seq_instr = f"SEQ {seq_id} \\* ARABIC \\r 1"
         else:
             self.counters[label] = self.counters.get(label, 0) + 1
-            seq_instr = f"SEQ {seq_id} \\* ARABIC"
 
         num_val = self.counters[label]
         p = doc.add_paragraph(style="Caption")
@@ -599,8 +658,10 @@ class CaptionTracker:
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after = Pt(6)
 
-        _set_run_font(p.add_run(f"{label} {chapter_num}."), size_pt=13.0, italic=True)
-        _add_field(p, seq_instr, str(num_val), font_size=13.0, italic=True)
+        _set_run_font(p.add_run(f"{label} "), size_pt=13.0, italic=True)
+        _add_field(p, "STYLEREF 1 \\s", str(chapter_num), font_size=13.0, italic=True)
+        _set_run_font(p.add_run("."), size_pt=13.0, italic=True)
+        _add_field(p, f"SEQ {seq_id} \\* ARABIC \\s 1", str(num_val), font_size=13.0, italic=True)
         _set_run_font(p.add_run(f". {text}"), size_pt=13.0, italic=True)
 
 
@@ -1056,23 +1117,11 @@ def _add_front_matter_kltn(doc: Document) -> None:
         font_size_pt=12.0,
     )
 
-    # 3.4. DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH TỰ ĐỘNG
-    _add_front_heading(doc, "DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH", page_break=True)
-    for label, seq_id in [("Bảng", "Bảng"), ("Hình", "Hình"), ("Đồ thị", "DoThi"), ("Ảnh", "Ảnh")]:
-        p_lbl = doc.add_paragraph(style="Normal")
-        p_lbl.paragraph_format.space_before = Pt(8)
-        p_lbl.paragraph_format.space_after = Pt(2)
-        _set_run_font(p_lbl.add_run(f"Danh mục {label}:"), size_pt=13.0, bold=True)
-        p_fld = doc.add_paragraph(style="Normal")
-        p_fld.paragraph_format.space_before = Pt(2)
-        p_fld.paragraph_format.space_after = Pt(6)
-        _add_field(
-            p_fld,
-            f'TOC \\h \\z \\c "{seq_id}"',
-            f"[Cập nhật tự động danh mục {label}]",
-            font_size=13.0,
-            italic=True,
-        )
+    # 3.4. BỐN DANH MỤC TỰ ĐỘNG BỌC TRONG WORD SDT CONTENT CONTROL (CÓ NÚT CẬP NHẬT BẢNG NHƯ MỤC LỤC)
+    _add_tof_sdt_block(doc, "DANH MỤC BẢNG", "Danh mục Bảng", "Bảng", page_break=True)
+    _add_tof_sdt_block(doc, "DANH MỤC HÌNH", "Danh mục Hình", "Hình", page_break=True)
+    _add_tof_sdt_block(doc, "DANH MỤC ĐỒ THỊ", "Danh mục Đồ thị", "Đồ thị", page_break=False)
+    _add_tof_sdt_block(doc, "DANH MỤC ẢNH", "Danh mục Ảnh", "Ảnh", page_break=False)
 
     # 3.5. LỜI MỞ ĐẦU (3 mục theo mẫu KLTN, phù hợp bài làm cá nhân mỗi sinh viên 1 đề tài)
     _add_front_heading(doc, "LỜI MỞ ĐẦU", page_break=True)
