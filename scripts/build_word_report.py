@@ -1,14 +1,16 @@
 """
-Trình xuất Báo cáo Bài tập lớn (.docx) theo bố cục Khóa luận Tốt nghiệp (KLTN)
-và quy chuẩn định dạng 11 bước học phần CS102 (Tin học văn phòng) – Trường Đại học Thăng Long:
-- 100% phông chữ Times New Roman, cỡ chữ 13pt, màu đen thuần (#000000).
-- Khổ A4 dọc (Top=2cm, Bottom=2cm, Left=3cm, Right=1.5cm, Header=Footer=1cm).
-- Style chuẩn CS102: Normal (6/6pt, Multiple 1.3), Multilevel Heading 1/2/3 (3cm / 1cm / 1.25cm),
-  DoanVB (First line 1cm), Tru (- 1cm/1.5cm), Cong (+ 1.5cm/2cm), Caption 13pt Italic,
-  TOC 1–3, Table of Figures (Bảng, Hình, DoThi, Ảnh), Footnote, Section Break đánh số trang từ 1 ở Chương 1.
-- Bảng biểu & khung mã nguồn vẽ viền đen tối giản đơn sắc (#000000, không màu mè).
-- Sơ đồ UML/ERD/Kiến trúc/Activity/Sequence vẽ bằng Draw.io đen trắng, Đồ thị 300 DPI đơn sắc.
-- Trang bìa có Giảng viên hướng dẫn Phan Thanh Toàn, theo đúng mẫu KLTN & CS102.
+Trình xuất Báo cáo Bài tập lớn (.docx) kết hợp bố cục Khóa luận tốt nghiệp (KLTN),
+mẫu BTL CSDL (mô hình 3 mức Khái niệm–Logic–Vật lý, ràng buộc & kiểm chứng lỗi)
+và 100% hệ thống Style chuẩn CS102 từ A50403_LeHaiNam_BaiLam_De1.docx:
+- Phông chữ: Times New Roman 13pt, màu đen thuần (#000000), A4 dọc (2/2/3/1.5 cm, H/F 1cm).
+- Đúng tên & thông số Style CS102: Normal, Heading 1/2/3 (Multilevel CHƯƠNG 1. / 1.1. / 1.1.1.),
+  DoanVB (First line 1cm), Style Trừ (– 1cm/1.5cm), Style Cộng (+ 1.5cm/2cm),
+  Caption (13pt Italic), toc 1 / toc 2 / toc 3 / table of figures (chấm dẫn dot leader).
+- Mục lục tự động bọc trong Word SDT (Table of Contents) + cập nhật qua Microsoft Word COM.
+- Bảng biểu dùng Table Grid chuẩn CS102 (viền đen #000000, tiêu đề tô nền nhẹ DCE6F1,
+  chữ đậm căn giữa hai chiều, Repeat Header Rows, giãn dòng 1.2, chữ căn trái, số căn phải).
+- Hình ảnh chèn phẳng nguyên bản căn giữa (KHÔNG áp Picture Style viền/bóng đổ).
+- Trang bìa có Giảng viên hướng dẫn Phan Thanh Toàn, tách riêng Lớp học phần và Nhóm thực hiện.
 """
 
 import json
@@ -33,8 +35,8 @@ from src.common.config_loader import PROJECT_ROOT
 
 FONT_NAME = "Times New Roman"
 BLACK = RGBColor(0, 0, 0)
+TABLE_HEADER_FILL = "DCE6F1"  # Nền tiêu đề bảng nhẹ trang nhã chuẩn CS102 & KLTN
 
-# Dữ liệu thực nghiệm Mức S (1.000.000 clicks, seed=42) đã kiểm chứng khớp 100%
 SCALE_S_FUNNEL_FALLBACK = [
     ("email", 21864, 7485, 2828, 0.3423, 0.3778, 0.1293),
     ("google_ads", 86749, 26372, 8167, 0.3040, 0.3097, 0.0941),
@@ -59,10 +61,9 @@ SCALE_S_F04_TOP_FALLBACK = [
 
 
 # ==============================================================================
-# 1. CÁC HÀM XML ĐỊNH DẠNG CHUẨN CS102 (100% TIMES NEW ROMAN 13PT, ĐEN THUẦN)
+# 1. CÁC HÀM XML ĐỊNH DẠNG CHUẨN CS102 (KHỚP 100% A50403_LeHaiNam_BaiLam_De1.docx)
 # ==============================================================================
 def _force_tnr_rFonts(rPr, font_name: str = FONT_NAME) -> None:
-    """Ép rFonts về Times New Roman và gỡ toàn bộ thuộc tính theme (chống rơi về Calibri/Arial)."""
     rFonts = rPr.find(qn("w:rFonts"))
     if rFonts is None:
         rFonts = OxmlElement("w:rFonts")
@@ -137,7 +138,6 @@ def _configure_page_setup(section, border_double: bool = False) -> None:
     if old_borders is not None:
         sectPr.remove(old_borders)
     if border_double:
-        # Khung viền đôi màu đen trang trọng (đúng yêu cầu vẽ ô đen không màu mè)
         pgBorders = parse_xml(
             f"""
             <w:pgBorders {nsdecls('w')} w:offsetFrom="page">
@@ -164,14 +164,66 @@ def _configure_page_setup(section, border_double: bool = False) -> None:
 
 
 def _enable_update_fields_on_open(doc: Document) -> None:
-    """Bật cờ tự động cập nhật Mục lục/Danh mục khi mở file trong Word."""
     settings = doc.settings.element
     if settings.find(qn("w:updateFields")) is None:
         settings.append(parse_xml(f'<w:updateFields {nsdecls("w")} w:val="true"/>'))
 
 
+def _ensure_builtin_toc_styles(doc: Document) -> None:
+    """
+    Khởi tạo/cập nhật chính xác các Style built-in của Word (styleId=TOC1, TOC2, TOC3, TableofFigures;
+    tên chuẩn 'toc 1', 'toc 2', 'toc 3', 'table of figures') đúng 100% thông số CS102 & A50403_LeHaiNam_BaiLam_De1.docx.
+    """
+    styles_elm = doc.styles.element
+    right_tab = _cm_to_twips(16.5)  # 21 - 3 - 1.5 = 16.5cm
+
+    toc_defs = [
+        ("TOC1", "toc 1", 0, 0, True, False, True),          # In hoa, đậm, trái 0cm, treo 0cm
+        ("TOC2", "toc 2", 851, 567, True, False, False),     # Đậm, trái 0.5cm, treo 1cm (left=1.5, hanging=1.0)
+        ("TOC3", "toc 3", 1276, 709, False, True, False),    # Nghiêng, trái 1cm, treo 1.25cm (left=2.25, hanging=1.25)
+        ("TableofFigures", "table of figures", 0, 0, False, False, False),
+    ]
+    for style_id, name_val, left_tw, hang_tw, is_bold, is_italic, is_caps in toc_defs:
+        # Xóa bản cũ nếu tồn tại để ghi lại chính xác
+        for existing in list(styles_elm.findall(qn("w:style"))):
+            if existing.get(qn("w:styleId")) == style_id:
+                styles_elm.remove(existing)
+        ind_xml = f'<w:ind w:left="{left_tw}" w:hanging="{hang_tw}"/>' if (left_tw or hang_tw) else '<w:ind w:left="0"/>'
+        rpr_flags = ""
+        if is_bold:
+            rpr_flags += "<w:b/>"
+        if is_italic:
+            rpr_flags += "<w:i/>"
+        if is_caps:
+            rpr_flags += "<w:caps/>"
+        st_xml = parse_xml(
+            f"""
+            <w:style {nsdecls('w')} w:type="paragraph" w:styleId="{style_id}">
+              <w:name w:val="{name_val}"/>
+              <w:basedOn w:val="Normal"/>
+              <w:next w:val="Normal"/>
+              <w:uiPriority w:val="39"/>
+              <w:unhideWhenUsed/>
+              <w:pPr>
+                <w:tabs><w:tab w:val="right" w:leader="dot" w:pos="{right_tab}"/></w:tabs>
+                <w:spacing w:before="120" w:after="120" w:line="312" w:lineRule="auto"/>
+                {ind_xml}
+                <w:jc w:val="left"/>
+              </w:pPr>
+              <w:rPr>
+                <w:rFonts w:ascii="{FONT_NAME}" w:hAnsi="{FONT_NAME}" w:cs="{FONT_NAME}" w:eastAsia="{FONT_NAME}"/>
+                {rpr_flags}
+                <w:color w:val="000000"/>
+                <w:sz w:val="26"/><w:szCs w:val="26"/>
+              </w:rPr>
+            </w:style>
+            """
+        )
+        styles_elm.append(st_xml)
+
+
 def _setup_styles_cs102(doc: Document) -> None:
-    """Thiết lập đầy đủ hệ thống Style chuẩn CS102 (Tuần 2–6, Bước 1–3 & 8–10)."""
+    """Thiết lập đầy đủ hệ thống Style khớp 100% file CS102 A50403_LeHaiNam_BaiLam_De1.docx."""
     styles = doc.styles
 
     # Ép docDefaults về Times New Roman 13pt đen
@@ -189,7 +241,7 @@ def _setup_styles_cs102(doc: Document) -> None:
             if sz is None:
                 sz = OxmlElement("w:sz")
                 rPr.append(sz)
-            sz.set(qn("w:val"), "26")  # 13pt
+            sz.set(qn("w:val"), "26")
 
     # 1. Normal: Times New Roman 13pt, đen, Justify, Left=0cm, Before/After=6pt, Multiple 1.3
     normal = styles["Normal"]
@@ -214,7 +266,7 @@ def _setup_styles_cs102(doc: Document) -> None:
     h1.paragraph_format.keep_with_next = True
     h1.paragraph_format.page_break_before = True
 
-    # 3. Heading 2: Đậm, thụt treo 1cm (X.Y.), Before 6pt, After 6pt
+    # 3. Heading 2: Đậm, thụt treo 1cm (X.Y.), Before/After 6pt
     h2 = styles["Heading 2"]
     h2.base_style = normal
     _set_style_font(h2, size_pt=13.0, bold=True, italic=False, all_caps=False, color_rgb=BLACK)
@@ -226,7 +278,7 @@ def _setup_styles_cs102(doc: Document) -> None:
     h2.paragraph_format.line_spacing = 1.3
     h2.paragraph_format.keep_with_next = True
 
-    # 4. Heading 3: Đậm, nghiêng, thụt treo 1.25cm (X.Y.Z.), Before 6pt, After 6pt
+    # 4. Heading 3: Đậm, nghiêng, thụt treo 1.25cm (X.Y.Z.), Before/After 6pt
     h3 = styles["Heading 3"]
     h3.base_style = normal
     _set_style_font(h3, size_pt=13.0, bold=True, italic=True, all_caps=False, color_rgb=BLACK)
@@ -238,7 +290,7 @@ def _setup_styles_cs102(doc: Document) -> None:
     h3.paragraph_format.line_spacing = 1.3
     h3.paragraph_format.keep_with_next = True
 
-    # 5. DoanVB (CS102 Bước 3): dựa trên Normal, thụt riêng dòng đầu 1cm
+    # 5. DoanVB (đúng tên file CS102): dựa trên Normal, First line = 1cm
     doan_vb = styles.add_style("DoanVB", 1) if "DoanVB" not in styles else styles["DoanVB"]
     doan_vb.base_style = normal
     _set_style_font(doan_vb, size_pt=13.0, bold=False, italic=False, color_rgb=BLACK)
@@ -249,8 +301,8 @@ def _setup_styles_cs102(doc: Document) -> None:
     doan_vb.paragraph_format.space_after = Pt(6)
     doan_vb.paragraph_format.line_spacing = 1.3
 
-    # 6. Tru (-) (CS102 Bước 3): dấu gạch ở 1cm, chữ & tab ở 1.5cm, thụt treo 0.5cm
-    style_tru = styles.add_style("Tru", 1) if "Tru" not in styles else styles["Tru"]
+    # 6. Style Trừ (đúng tên chính xác trong A50403_LeHaiNam_BaiLam_De1.docx!)
+    style_tru = styles.add_style("Style Trừ", 1) if "Style Trừ" not in styles else styles["Style Trừ"]
     style_tru.base_style = normal
     _set_style_font(style_tru, size_pt=13.0, bold=False, italic=False, color_rgb=BLACK)
     style_tru.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -260,8 +312,8 @@ def _setup_styles_cs102(doc: Document) -> None:
     style_tru.paragraph_format.space_after = Pt(6)
     style_tru.paragraph_format.line_spacing = 1.3
 
-    # 7. Cong (+) (CS102 Bước 3): dấu cộng ở 1.5cm, chữ & tab ở 2cm, thụt treo 0.5cm
-    style_cong = styles.add_style("Cong", 1) if "Cong" not in styles else styles["Cong"]
+    # 7. Style Cộng (đúng tên chính xác trong A50403_LeHaiNam_BaiLam_De1.docx!)
+    style_cong = styles.add_style("Style Cộng", 1) if "Style Cộng" not in styles else styles["Style Cộng"]
     style_cong.base_style = normal
     _set_style_font(style_cong, size_pt=13.0, bold=False, italic=False, color_rgb=BLACK)
     style_cong.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -271,7 +323,7 @@ def _setup_styles_cs102(doc: Document) -> None:
     style_cong.paragraph_format.space_after = Pt(6)
     style_cong.paragraph_format.line_spacing = 1.3
 
-    # 8. CodeBlock: khung đơn sắc đen trắng tối giản
+    # 8. CodeBlock: khung mã nguồn đơn sắc viền đen
     code_st = styles.add_style("CodeBlock", 1) if "CodeBlock" not in styles else styles["CodeBlock"]
     code_st.base_style = normal
     _set_style_font(code_st, font_name="Consolas", size_pt=9.5, bold=False, italic=False, color_rgb=BLACK)
@@ -283,7 +335,7 @@ def _setup_styles_cs102(doc: Document) -> None:
     code_st.paragraph_format.space_after = Pt(1.5)
     code_st.paragraph_format.line_spacing = 1.15
 
-    # 9. Caption (CS102 Bước 8): Times New Roman 13pt, nghiêng, đen, căn giữa, trước/sau 6pt, giãn dòng 1.3
+    # 9. Caption (CS102 Bước 8): Times New Roman 13pt, nghiêng, đen, căn giữa, 6/6pt, Multiple 1.3
     cap = styles["Caption"] if "Caption" in styles else styles.add_style("Caption", 1)
     cap.base_style = normal
     _set_style_font(cap, size_pt=13.0, bold=False, italic=True, color_rgb=BLACK)
@@ -294,27 +346,14 @@ def _setup_styles_cs102(doc: Document) -> None:
     cap.paragraph_format.space_after = Pt(6)
     cap.paragraph_format.line_spacing = 1.3
 
-    # 10. TOC 1, TOC 2, TOC 3 & Table of Figures (CS102 Bước 9 & 10)
-    toc_specs = [
-        ("TOC 1", True, False, True, 0.0, 0.0),       # In hoa, đậm, trái 0cm, treo 0cm
-        ("TOC 2", True, False, False, 0.5, 1.0),      # Đậm, trái 0.5cm, treo 1cm
-        ("TOC 3", False, True, False, 1.0, 1.25),     # Nghiêng, trái 1cm, treo 1.25cm
-        ("Table of Figures", False, False, False, 0.0, 0.0),
-    ]
-    for toc_name, is_bold, is_italic, is_caps, left_cm, hang_cm in toc_specs:
-        toc_st = styles[toc_name] if toc_name in styles else styles.add_style(toc_name, 1)
-        _set_style_font(toc_st, size_pt=13.0, bold=is_bold, italic=is_italic, all_caps=is_caps, color_rgb=BLACK)
-        toc_st.paragraph_format.left_indent = Cm(left_cm + hang_cm)
-        toc_st.paragraph_format.first_line_indent = Cm(-hang_cm) if hang_cm > 0 else Cm(0)
-        toc_st.paragraph_format.space_before = Pt(6)
-        toc_st.paragraph_format.space_after = Pt(6)
-        toc_st.paragraph_format.line_spacing = 1.3
+    # 10. Built-in TOC styles (toc 1, toc 2, toc 3, table of figures)
+    _ensure_builtin_toc_styles(doc)
 
     for st_name in ("Footer", "Header"):
         if st_name in styles:
             _set_style_font(styles[st_name], size_pt=13.0, bold=False, italic=False, color_rgb=BLACK)
 
-    # 11. Liên kết Multilevel List cấp 1/2/3 (901) & Bullet Tru (902: –) / Cong (903: +)
+    # 11. Multilevel List 901 (Heading 1/2/3) & Bullet 902 (Style Trừ) / 903 (Style Cộng)
     numbering_part = doc.part.numbering_part
     numbering_elm = numbering_part.numbering_definitions._numbering
 
@@ -374,6 +413,9 @@ def _setup_styles_cs102(doc: Document) -> None:
         """
     )
 
+    tru_style_id = style_tru.style_id
+    cong_style_id = style_cong.style_id
+
     abstract_tru = parse_xml(
         f"""
         <w:abstractNum {nsdecls('w')} w:abstractNumId="902">
@@ -381,7 +423,7 @@ def _setup_styles_cs102(doc: Document) -> None:
           <w:lvl w:ilvl="0">
             <w:start w:val="1"/>
             <w:numFmt w:val="bullet"/>
-            <w:pStyle w:val="Tru"/>
+            <w:pStyle w:val="{tru_style_id}"/>
             <w:suff w:val="tab"/>
             <w:lvlText w:val="–"/>
             <w:lvlJc w:val="left"/>
@@ -405,7 +447,7 @@ def _setup_styles_cs102(doc: Document) -> None:
           <w:lvl w:ilvl="0">
             <w:start w:val="1"/>
             <w:numFmt w:val="bullet"/>
-            <w:pStyle w:val="Cong"/>
+            <w:pStyle w:val="{cong_style_id}"/>
             <w:suff w:val="tab"/>
             <w:lvlText w:val="+"/>
             <w:lvlJc w:val="left"/>
@@ -478,8 +520,55 @@ def _add_field(
     r5._r.append(parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="end"/>'))
 
 
+def _add_toc_sdt_block(doc: Document) -> None:
+    """Chèn khối Mục lục tự động chuẩn Word Content Control (w:sdt Table of Contents)."""
+    sdt_xml = parse_xml(
+        f"""
+        <w:sdt {nsdecls('w')}>
+          <w:sdtPr>
+            <w:docPartObj>
+              <w:docPartGallery w:val="Table of Contents"/>
+              <w:docPartUnique/>
+            </w:docPartObj>
+          </w:sdtPr>
+          <w:sdtContent>
+            <w:p>
+              <w:pPr>
+                <w:pStyle w:val="Normal"/>
+                <w:jc w:val="center"/>
+                <w:spacing w:before="0" w:after="360" w:line="312" w:lineRule="auto"/>
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  <w:rFonts w:ascii="{FONT_NAME}" w:hAnsi="{FONT_NAME}" w:cs="{FONT_NAME}" w:eastAsia="{FONT_NAME}"/>
+                  <w:b/><w:caps/><w:color w:val="000000"/><w:sz w:val="28"/><w:szCs w:val="28"/>
+                </w:rPr>
+                <w:t>MỤC LỤC</w:t>
+              </w:r>
+            </w:p>
+            <w:p>
+              <w:pPr><w:pStyle w:val="Normal"/></w:pPr>
+              <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+              <w:r><w:instrText xml:space="preserve"> TOC \\o "1-3" \\h \\z \\u </w:instrText></w:r>
+              <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+              <w:r>
+                <w:rPr>
+                  <w:rFonts w:ascii="{FONT_NAME}" w:hAnsi="{FONT_NAME}" w:cs="{FONT_NAME}" w:eastAsia="{FONT_NAME}"/>
+                  <w:i/><w:color w:val="000000"/><w:sz w:val="26"/>
+                </w:rPr>
+                <w:t>[Mục lục tự động sẽ được cập nhật khi mở Word]</w:t>
+              </w:r>
+              <w:r><w:fldChar w:fldCharType="end"/></w:r>
+            </w:p>
+          </w:sdtContent>
+        </w:sdt>
+        """
+    )
+    doc._body._body.append(sdt_xml)
+
+
 class CaptionTracker:
-    """Theo dõi thứ tự Caption tự động theo Chương (SEQ DoThi không khoảng trắng để Word cập nhật chuẩn 0 lỗi)."""
+    """Theo dõi thứ tự Caption tự động chuẩn CS102 (Bảng X.Y, Hình X.Y, Đồ thị X.Y, Ảnh X.Y)."""
 
     def __init__(self) -> None:
         self.seen_in_chapter: Set[Tuple[int, str]] = set()
@@ -522,35 +611,40 @@ def _add_front_heading(doc: Document, title: str, page_break: bool = False) -> N
     _set_run_font(p.add_run(title), size_pt=14.0, bold=True, all_caps=True, color_rgb=BLACK)
 
 
-def _add_sublabel(doc: Document, text: str) -> None:
-    """Tiêu đề phụ cấp 4 (kiểu KLTN: 1.2.1.1. Khái niệm / Đặc trưng / Ứng dụng), đậm nghiêng đen."""
-    p = doc.add_paragraph(style="Normal")
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.left_indent = Cm(0)
-    p.paragraph_format.first_line_indent = Cm(0)
-    p.paragraph_format.space_before = Pt(6)
-    p.paragraph_format.space_after = Pt(3)
-    p.paragraph_format.keep_with_next = True
-    _set_run_font(p.add_run(text), size_pt=13.0, bold=True, italic=True, color_rgb=BLACK)
+def _add_leadin_doanvb(doc: Document, lead_bold: str, rest_text: str) -> None:
+    """Đoạn văn dùng đúng Style DoanVB (không dùng Normal rời rạc trong chương), có cụm mở đầu đậm."""
+    p = doc.add_paragraph(style="DoanVB")
+    _set_run_font(p.add_run(lead_bold), size_pt=13.0, bold=True, color_rgb=BLACK)
+    _set_run_font(p.add_run(rest_text), size_pt=13.0, bold=False, color_rgb=BLACK)
 
 
-def _add_bw_table(
+def _add_cs102_table(
     doc: Document,
     headers: List[str],
     rows: List[List[str]],
     col_widths_cm: Optional[List[float]] = None,
     right_align_cols: Optional[set] = None,
     center_align_cols: Optional[set] = None,
-    font_size_pt: float = 12.0,
+    font_size_pt: float = 12.5,
 ) -> None:
-    """Bảng biểu chuẩn CS102 & phong cách ô đen tối giản (#000000 viền đen, header xám nhạt #F2F2F2, thân trắng)."""
+    """
+    Bảng biểu khớp 100% Style bảng CS102 (A50403_LeHaiNam_BaiLam_De1.docx & CS102 p.5):
+    - Style 'Table Grid', viền đen mảnh #000000 toàn bảng, căn giữa bảng.
+    - Hàng tiêu đề: tô nền nhẹ DCE6F1, chữ đen đậm căn giữa hai chiều, bật Repeat Header Rows.
+    - Thân bảng: nền trắng 100%, trước/sau 6pt (hoặc 4pt bảng nhiều cột), giãn dòng 1.2,
+      chữ căn trái, số liệu căn phải.
+    """
     right_align_cols = right_align_cols or set()
     center_align_cols = center_align_cols or set()
     table = doc.add_table(rows=1 + len(rows), cols=len(headers))
+    table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
 
     tblPr = table._tbl.tblPr
+    old_b = tblPr.find(qn("w:tblBorders"))
+    if old_b is not None:
+        tblPr.remove(old_b)
     tblPr.append(
         parse_xml(
             f"""
@@ -566,6 +660,7 @@ def _add_bw_table(
         )
     )
 
+    sp_pt = 5 if font_size_pt >= 12.0 else 3
     hdr_row = table.rows[0]
     trPr = hdr_row._tr.get_or_add_trPr()
     trPr.append(OxmlElement("w:tblHeader"))
@@ -576,13 +671,13 @@ def _add_bw_table(
         if col_widths_cm:
             cell.width = Cm(col_widths_cm[c_idx])
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        cell._tc.get_or_add_tcPr().append(parse_xml(f'<w:shd {nsdecls("w")} w:fill="F2F2F2"/>'))
+        cell._tc.get_or_add_tcPr().append(parse_xml(f'<w:shd {nsdecls("w")} w:fill="{TABLE_HEADER_FILL}"/>'))
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.left_indent = Cm(0)
         p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(4)
-        p.paragraph_format.space_after = Pt(4)
+        p.paragraph_format.space_before = Pt(sp_pt)
+        p.paragraph_format.space_after = Pt(sp_pt)
         p.paragraph_format.line_spacing = 1.2
         _set_run_font(p.add_run(h_text), size_pt=font_size_pt, bold=True, color_rgb=BLACK)
 
@@ -604,8 +699,8 @@ def _add_bw_table(
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.left_indent = Cm(0)
             p.paragraph_format.first_line_indent = Cm(0)
-            p.paragraph_format.space_before = Pt(3)
-            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.space_before = Pt(sp_pt)
+            p.paragraph_format.space_after = Pt(sp_pt)
             p.paragraph_format.line_spacing = 1.2
             _set_run_font(p.add_run(str(val)), size_pt=font_size_pt, bold=False, color_rgb=BLACK)
 
@@ -623,13 +718,17 @@ def _add_usecase_spec_table(
     main_steps: List[str],
     alt_steps: List[str],
 ) -> None:
-    """Bảng đặc tả Use Case đúng khuôn mẫu KLTN (trang 53–71), viền đen đơn sắc không màu mè."""
+    """Bảng đặc tả Use Case đúng mẫu KLTN (trang 53–71) kết hợp style Table Grid chuẩn CS102."""
     table = doc.add_table(rows=8, cols=3)
+    table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
     widths = [3.3, 4.7, 8.5]
 
     tblPr = table._tbl.tblPr
+    old_b = tblPr.find(qn("w:tblBorders"))
+    if old_b is not None:
+        tblPr.remove(old_b)
     tblPr.append(
         parse_xml(
             f"""
@@ -655,45 +754,38 @@ def _add_usecase_spec_table(
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.left_indent = Cm(0)
         p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(3)
-        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(4)
         p.paragraph_format.line_spacing = 1.2
         _set_run_font(p.add_run(text), size_pt=12.0, bold=bold, color_rgb=BLACK)
 
-    # Row 0: UC ID | Name | Complexity (header)
     table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
-    _fill_cell(table.rows[0].cells[0], uc_id, bold=True, shade="F2F2F2", w_cm=widths[0])
-    _fill_cell(table.rows[0].cells[1], uc_name, bold=True, shade="F2F2F2", w_cm=widths[1])
-    _fill_cell(table.rows[0].cells[2], f"Độ phức tạp: {complexity}", bold=True, shade="F2F2F2", w_cm=widths[2])
+    _fill_cell(table.rows[0].cells[0], uc_id, bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[0])
+    _fill_cell(table.rows[0].cells[1], uc_name, bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[1])
+    _fill_cell(table.rows[0].cells[2], f"Độ phức tạp: {complexity}", bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[2])
 
-    # Row 1: Mô tả
     c_m = table.rows[1].cells[1].merge(table.rows[1].cells[2])
-    _fill_cell(table.rows[1].cells[0], "Mô tả", bold=True, shade="F2F2F2", w_cm=widths[0])
+    _fill_cell(table.rows[1].cells[0], "Mô tả", bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[0])
     _fill_cell(c_m, desc, w_cm=widths[1] + widths[2])
 
-    # Row 2: Tác nhân
     c_a = table.rows[2].cells[1].merge(table.rows[2].cells[2])
-    _fill_cell(table.rows[2].cells[0], "Tác nhân", bold=True, shade="F2F2F2", w_cm=widths[0])
+    _fill_cell(table.rows[2].cells[0], "Tác nhân", bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[0])
     _fill_cell(c_a, actors, w_cm=widths[1] + widths[2])
 
-    # Row 3: Tiền điều kiện
     c_pre = table.rows[3].cells[1].merge(table.rows[3].cells[2])
-    _fill_cell(table.rows[3].cells[0], "Tiền điều kiện", bold=True, shade="F2F2F2", w_cm=widths[0])
+    _fill_cell(table.rows[3].cells[0], "Tiền điều kiện", bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[0])
     _fill_cell(c_pre, precond, w_cm=widths[1] + widths[2])
 
-    # Row 4-5: Hậu điều kiện (merged vertically in col 0)
     c_post_lbl = table.rows[4].cells[0].merge(table.rows[5].cells[0])
-    _fill_cell(c_post_lbl, "Hậu điều kiện", bold=True, shade="F2F2F2", w_cm=widths[0])
+    _fill_cell(c_post_lbl, "Hậu điều kiện", bold=True, shade=TABLE_HEADER_FILL, w_cm=widths[0])
     _fill_cell(table.rows[4].cells[1], "Thành công", bold=True, w_cm=widths[1])
     _fill_cell(table.rows[4].cells[2], post_ok, w_cm=widths[2])
     _fill_cell(table.rows[5].cells[1], "Lỗi / Ngoại lệ", bold=True, w_cm=widths[1])
     _fill_cell(table.rows[5].cells[2], post_err, w_cm=widths[2])
 
-    # Row 6: Banner ĐẶC TẢ CHỨC NĂNG
     c_ban = table.rows[6].cells[0].merge(table.rows[6].cells[2])
-    _fill_cell(c_ban, "ĐẶC TẢ CHỨC NĂNG – LUỒNG SỰ KIỆN CHÍNH & LUỒNG PHỤ", bold=True, shade="F2F2F2", w_cm=sum(widths))
+    _fill_cell(c_ban, "ĐẶC TẢ CHỨC NĂNG – LUỒNG SỰ KIỆN CHÍNH & LUỒNG PHỤ", bold=True, shade=TABLE_HEADER_FILL, w_cm=sum(widths))
 
-    # Row 7: Main flow & Alt flow
     c_body = table.rows[7].cells[0].merge(table.rows[7].cells[2])
     c_body.width = Cm(sum(widths))
     p0 = c_body.paragraphs[0]
@@ -726,11 +818,16 @@ def _add_usecase_spec_table(
 
 
 def _add_code_box(doc: Document, title: str, code_lines: List[str]) -> None:
-    """Khung đoạn mã minh họa vẽ ô viền đen tối giản (#000000), nền trắng."""
+    """Khung mã nguồn viền đen đơn sắc (Table Grid, tiêu đề xám nhạt F2F2F2, nền trắng)."""
     tbl = doc.add_table(rows=2, cols=1)
+    tbl.style = "Table Grid"
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    tbl._tbl.tblPr.append(
+    tblPr = tbl._tbl.tblPr
+    old_b = tblPr.find(qn("w:tblBorders"))
+    if old_b is not None:
+        tblPr.remove(old_b)
+    tblPr.append(
         parse_xml(
             f"""
             <w:tblBorders {nsdecls('w')}>
@@ -750,7 +847,7 @@ def _add_code_box(doc: Document, title: str, code_lines: List[str]) -> None:
     ph.paragraph_format.space_before = Pt(3)
     ph.paragraph_format.space_after = Pt(3)
     ph.paragraph_format.line_spacing = 1.15
-    _set_run_font(ph.add_run(title), size_pt=11.0, bold=True, color_rgb=BLACK)
+    _set_run_font(ph.add_run(title), size_pt=11.5, bold=True, color_rgb=BLACK)
 
     c_body = tbl.rows[1].cells[0]
     c_body.width = Cm(16.5)
@@ -763,7 +860,8 @@ def _add_code_box(doc: Document, title: str, code_lines: List[str]) -> None:
         _set_run_font(pc.add_run(line), font_name="Consolas", size_pt=9.0, color_rgb=BLACK)
 
 
-def _add_image_centered(doc: Document, img_path: Path, width_cm: float = 15.8) -> None:
+def _add_image_centered(doc: Document, img_path: Path, width_cm: float = 15.6) -> None:
+    """Chèn hình ảnh phẳng nguyên bản căn giữa (KHÔNG áp Picture Style khung/đổ bóng/viền mẫu CS102)."""
     p = doc.add_paragraph(style="Normal")
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.left_indent = Cm(0)
@@ -815,16 +913,22 @@ def _attach_footnotes_part(doc: Document, footnotes_store: list) -> None:
 
 
 # ==============================================================================
-# 2. TRANG BÌA (KLTN + CS102 BƯỚC 5 + GVHD PHAN THANH TOÀN)
+# 2. TRANG BÌA (KLTN + CS102 + BTL TLU, TÁCH RIÊNG LHP VÀ NHÓM, GVHD PHAN THANH TOÀN)
 # ==============================================================================
 def _add_cover_page(doc: Document, logo_path: Path) -> None:
-    """Trang bìa chuẩn CS102 bước 5 & mẫu KLTN ĐH Thăng Long, khung viền đôi màu đen, vừa khít 1 trang."""
+    p_min = doc.add_paragraph(style="Normal")
+    p_min.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_min.paragraph_format.space_before = Pt(0)
+    p_min.paragraph_format.space_after = Pt(0)
+    p_min.paragraph_format.line_spacing = 1.3
+    _set_run_font(p_min.add_run("BỘ GIÁO DỤC VÀ ĐÀO TẠO"), size_pt=13.0, bold=False, all_caps=True)
+
     p_org = doc.add_paragraph(style="Normal")
     p_org.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_org.paragraph_format.space_before = Pt(0)
     p_org.paragraph_format.space_after = Pt(0)
     p_org.paragraph_format.line_spacing = 1.3
-    _set_run_font(p_org.add_run("TRƯỜNG ĐẠI HỌC THĂNG LONG"), size_pt=13.0, bold=False, all_caps=True)
+    _set_run_font(p_org.add_run("TRƯỜNG ĐẠI HỌC THĂNG LONG"), size_pt=13.0, bold=True, all_caps=True)
 
     p_fac = doc.add_paragraph(style="Normal")
     p_fac.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -849,61 +953,62 @@ def _add_cover_page(doc: Document, logo_path: Path) -> None:
         )
     )
 
-    # Logo rộng 1,6cm, In Line with Text, căn giữa, Before/After 44pt (chuẩn CS102 p.4)
+    # Logo rộng 1,6cm phẳng nguyên bản (CS102 p.4)
     p_logo = doc.add_paragraph(style="Normal")
     p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_logo.paragraph_format.space_before = Pt(42)
-    p_logo.paragraph_format.space_after = Pt(42)
+    p_logo.paragraph_format.space_before = Pt(34)
+    p_logo.paragraph_format.space_after = Pt(34)
     if logo_path.exists():
         p_logo.add_run().add_picture(str(logo_path), width=Cm(1.6))
 
-    # Loại tài liệu cỡ 28–30pt, in hoa, đậm, căn giữa, đen thuần (CS102 p.4)
+    # Loại tài liệu 28pt in hoa đậm đen
     p_type = doc.add_paragraph(style="Normal")
     p_type.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_type.paragraph_format.space_before = Pt(6)
     p_type.paragraph_format.space_after = Pt(6)
     _set_run_font(p_type.add_run("BÁO CÁO BÀI TẬP LỚN"), size_pt=28.0, bold=True, all_caps=True, color_rgb=BLACK)
 
-    # Tên đề tài cỡ 20pt, in hoa, đậm, căn giữa, trước 48pt, sau 54pt
+    # Tên đề tài (CS102 p.4: nếu dài giảm nhẹ cỡ chữ và ngắt dòng theo cụm nghĩa thành 2 dòng cân đối)
     p_title = doc.add_paragraph(style="Normal")
     p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(46)
-    p_title.paragraph_format.space_after = Pt(52)
+    p_title.paragraph_format.space_before = Pt(42)
+    p_title.paragraph_format.space_after = Pt(48)
     p_title.paragraph_format.line_spacing = 1.3
-    _set_run_font(p_title.add_run("ĐỀ TÀI: PHÂN TÍCH HÀNH VI MUA SẮM ĐA KÊNH"), size_pt=19.0, bold=True, all_caps=True)
+    _set_run_font(p_title.add_run("ĐỀ TÀI 22: PHÂN TÍCH HÀNH VI MUA SẮM ĐA KÊNH"), size_pt=17.5, bold=True, all_caps=True)
     p_title.add_run().add_break()
-    _set_run_font(p_title.add_run("TRÊN NỀN TẢNG APACHE SPARK VÀ HDFS"), size_pt=19.0, bold=True, all_caps=True)
+    _set_run_font(p_title.add_run("TRÊN NỀN TẢNG APACHE SPARK VÀ HDFS"), size_pt=17.5, bold=True, all_caps=True)
 
-    # Thông tin sinh viên & Giảng viên hướng dẫn (CS102 p.4: cỡ 13, in hoa, đậm, căn trái, 2 điểm tab trái)
+    # 6 dòng thông tin căn 2 tab trái chuẩn CS102 (TÁCH RIÊNG LỚP HỌC PHẦN và NHÓM THỰC HIỆN!)
     info_lines = [
         ("GIẢNG VIÊN HƯỚNG DẪN:", "PHAN THANH TOÀN"),
         ("HỌC PHẦN:", "CS330 – DỮ LIỆU LỚN (BIG DATA)"),
-        ("LỚP HỌC PHẦN:", "261IS33002 – NHÓM 22 (ĐỀ TÀI 22)"),
-        ("SINH VIÊN THỰC HIỆN:", "LÊ HẢI NAM – MSV: A50403"),
+        ("LỚP HỌC PHẦN:", "261IS33002"),
+        ("NHÓM THỰC HIỆN:", "NHÓM 22"),
+        ("SINH VIÊN THỰC HIỆN:", "LÊ HẢI NAM"),
+        ("MÃ SINH VIÊN:", "A50403"),
     ]
     for lbl, val in info_lines:
         p_info = doc.add_paragraph(style="Normal")
         p_info.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        p_info.paragraph_format.space_before = Pt(6)
-        p_info.paragraph_format.space_after = Pt(6)
+        p_info.paragraph_format.space_before = Pt(5)
+        p_info.paragraph_format.space_after = Pt(5)
         p_info.paragraph_format.line_spacing = 1.3
         p_info.paragraph_format.tab_stops.add_tab_stop(Cm(1.0), WD_TAB_ALIGNMENT.LEFT)
         p_info.paragraph_format.tab_stops.add_tab_stop(Cm(7.2), WD_TAB_ALIGNMENT.LEFT)
         _set_run_font(p_info.add_run(f"\t{lbl}\t{val}"), size_pt=13.0, bold=True, all_caps=True, color_rgb=BLACK)
 
-    # Địa điểm và năm sát lề dưới (CS102 p.4)
     p_loc = doc.add_paragraph(style="Normal")
     p_loc.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_loc.paragraph_format.space_before = Pt(84)
+    p_loc.paragraph_format.space_before = Pt(42)
     p_loc.paragraph_format.space_after = Pt(0)
     _set_run_font(p_loc.add_run("HÀ NỘI – 2026"), size_pt=13.0, bold=True, all_caps=True, color_rgb=BLACK)
 
 
 # ==============================================================================
-# 3. PHẦN ĐẦU THEO ĐÚNG BỐ CỤC KLTN (CẢM ƠN, CAM ĐOAN, MỤC LỤC, VIẾT TẮT, DANH MỤC, PHÂN CÔNG, MỞ ĐẦU)
+# 3. PHẦN ĐẦU KLTN (CẢM ƠN, CAM ĐOAN, MỤC LỤC TỰ ĐỘNG SDT, VIẾT TẮT, DANH MỤC, PHÂN CÔNG, MỞ ĐẦU)
 # ==============================================================================
 def _add_front_matter_kltn(doc: Document) -> None:
-    # 3.1. LỜI CẢM ƠN (giống KLTN trang 3)
+    # 3.1. LỜI CẢM ƠN
     _add_front_heading(doc, "LỜI CẢM ƠN", page_break=False)
     for txt in [
         "Để hoàn thành báo cáo Bài tập lớn học phần CS330 – Dữ liệu lớn (Big Data) với Đề tài 22: \"Phân tích hành vi mua sắm đa kênh trên nền tảng Apache Spark và HDFS\", em xin gửi lời cảm ơn sâu sắc đến Khoa Công nghệ Thông tin và toàn thể các thầy, cô giáo tại Trường Đại học Thăng Long đã luôn đồng hành, giảng dạy và tạo điều kiện thuận lợi trong suốt quá trình học tập và nghiên cứu.",
@@ -914,7 +1019,7 @@ def _add_front_matter_kltn(doc: Document) -> None:
     p_thx = doc.add_paragraph("Em xin chân thành cảm ơn!", style="DoanVB")
     p_thx.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
-    # 3.2. LỜI CAM ĐOAN (giống KLTN trang 4)
+    # 3.2. LỜI CAM ĐOAN
     _add_front_heading(doc, "LỜI CAM ĐOAN", page_break=True)
     doc.add_paragraph(
         "Em xin cam đoan toàn bộ nội dung báo cáo, mã nguồn chương trình PySpark, bộ sinh dữ liệu mô phỏng, kịch bản kiểm thử tự động pytest và các số liệu thực nghiệm benchmark S/M/L trình bày trong đồ án là kết quả tự thực hiện và kiểm chứng trực tiếp của nhóm sinh viên thực hiện, không sao chép bất hợp pháp từ công trình của người khác.",
@@ -932,18 +1037,11 @@ def _add_front_matter_kltn(doc: Document) -> None:
     p_sig.add_run().add_break()
     _set_run_font(p_sig.add_run("Lê Hải Nam – MSV: A50403"), size_pt=13.0, bold=True)
 
-    # 3.3. MỤC LỤC TỰ ĐỘNG (CS102 Bước 9)
-    _add_front_heading(doc, "MỤC LỤC", page_break=True)
-    p_toc = doc.add_paragraph(style="Normal")
-    _add_field(
-        p_toc,
-        'TOC \\o "1-3" \\h \\z \\u',
-        "[Nhấn chuột phải -> Update Field để cập nhật Mục lục tự động]",
-        font_size=13.0,
-        italic=True,
-    )
+    # 3.3. MỤC LỤC TỰ ĐỘNG (Bọc trong Word SDT Table of Contents + dot leaders)
+    doc.add_page_break()
+    _add_toc_sdt_block(doc)
 
-    # 3.4. DANH MỤC CHỮ VIẾT TẮT (giống KLTN trang 9: STT | Từ viết tắt | Ý nghĩa)
+    # 3.4. DANH MỤC CHỮ VIẾT TẮT
     _add_front_heading(doc, "DANH MỤC CHỮ VIẾT TẮT", page_break=True)
     abbr_rows = [
         ["1", "AQE", "Adaptive Query Execution – Tối ưu kế hoạch thực thi động của Spark 3.5."],
@@ -961,17 +1059,17 @@ def _add_front_matter_kltn(doc: Document) -> None:
         ["13", "UML", "Unified Modeling Language – Ngôn ngữ mô hình hóa Use Case, Activity, Sequence."],
         ["14", "UTC", "Coordinated Universal Time – Múi giờ chuẩn lưu trữ trước khi đổi UTC+7."],
     ]
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["STT", "Từ viết tắt", "Ý nghĩa"],
         abbr_rows,
         col_widths_cm=[1.5, 3.0, 12.0],
         center_align_cols={0},
-        font_size_pt=12.5,
+        font_size_pt=13.0,
     )
 
-    # 3.5. DANH MỤC BẢNG BIỂU, HÌNH VẼ, ĐỒ THỊ, ẢNH (CS102 Bước 10)
-    _add_front_heading(doc, "DANH MỤC BẢNG BIỂU, HÌNH VẼ, ĐỒ THỊ, ẢNH", page_break=True)
+    # 3.5. DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH TỰ ĐỘNG
+    _add_front_heading(doc, "DANH MỤC BẢNG, HÌNH, ĐỒ THỊ, ẢNH", page_break=True)
     for label, seq_id in [("Bảng", "Bảng"), ("Hình", "Hình"), ("Đồ thị", "DoThi"), ("Ảnh", "Ảnh")]:
         p_lbl = doc.add_paragraph(style="Normal")
         p_lbl.paragraph_format.space_before = Pt(8)
@@ -988,9 +1086,9 @@ def _add_front_matter_kltn(doc: Document) -> None:
             italic=True,
         )
 
-    # 3.6. BẢNG PHÂN CÔNG NHIỆM VỤ (theo mẫu KLTN trang 11)
+    # 3.6. BẢNG PHÂN CÔNG NHIỆM VỤ (tách rõ LHP 261IS33002 & Nhóm 22)
     _add_front_heading(doc, "BẢNG PHÂN CÔNG NHIỆM VỤ", page_break=True)
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["STT", "Họ và tên / Vai trò", "Khảo sát & Phân tích", "Thiết kế & Generator", "Lập trình Spark", "Kiểm thử & Benchmark", "Báo cáo & Slide"],
         [
@@ -1003,27 +1101,20 @@ def _add_front_matter_kltn(doc: Document) -> None:
         font_size_pt=11.5,
     )
 
-    # 3.7. LỜI MỞ ĐẦU (3 mục đúng mẫu KLTN trang 12–15)
+    # 3.7. LỜI MỞ ĐẦU (3 mục theo mẫu KLTN)
     _add_front_heading(doc, "LỜI MỞ ĐẦU", page_break=True)
 
-    def _intro_sec(title: str) -> None:
-        p = doc.add_paragraph(style="Normal")
-        p.paragraph_format.space_before = Pt(8)
-        p.paragraph_format.space_after = Pt(4)
-        p.paragraph_format.keep_with_next = True
-        _set_run_font(p.add_run(title), size_pt=13.0, bold=True)
-
-    _intro_sec("1. Tính cấp thiết của đề tài")
+    _add_leadin_doanvb(doc, "1. Tính cấp thiết của đề tài: ", "")
     doc.add_paragraph(
         "Trong bối cảnh thương mại điện tử đa kênh phát triển mạnh mẽ, mỗi phiên tương tác của khách hàng trên trình duyệt máy tính, ứng dụng di động hay máy tính bảng phát sinh hàng loạt sự kiện xem sản phẩm, thêm vào giỏ hàng và thanh toán từ nhiều nguồn quảng cáo khác nhau như Organic, Google Ads, Facebook Ads, TikTok Ads, Email và Direct. Ở quy mô hàng triệu đến hàng chục triệu sự kiện mỗi quý, các phương pháp xử lý bảng tính thủ công hoặc truy vấn đơn máy trên cơ sở dữ liệu giao dịch truyền thống nhanh chóng bộc lộ điểm nghẽn về tốc độ, bộ nhớ và khả năng đối soát chất lượng dữ liệu.",
         style="DoanVB",
     )
     doc.add_paragraph(
-        "Đối với ban quản lý kinh doanh và bộ phận tiếp thị (Marketing), yêu cầu thực tiễn không chỉ dừng lại ở việc tổng hợp doanh thu cuối kỳ, mà đòi hỏi khả năng bóc tách chính xác điểm rời bỏ theo từng bước của phễu chuyển đổi phiên (Session Funnel), tách biệt doanh thu thuần đơn hoàn tất với các đơn bị hủy/hoàn tiền, phát hiện sớm nhóm sản phẩm thu hút nhiều lượt xem nhưng tỷ lệ mua thấp để tối ưu chiến dịch, đồng thời theo dõi lưu lượng truy cập theo cửa sổ 5 phút gần thời gian thực (Near Real-Time). Xuất phát từ bài toán đó cùng yêu cầu học phần CS330 – Dữ liệu lớn, nhóm thực hiện Đề tài 22: \"Phân tích hành vi mua sắm đa kênh trên nền tảng Apache Spark và HDFS\".",
+        "Đối với ban quản lý kinh doanh và bộ phận tiếp thị (Marketing), yêu cầu thực tiễn không chỉ dừng lại ở việc tổng hợp doanh thu cuối kỳ, mà đòi hỏi khả năng bóc tách chính xác điểm rời bỏ theo từng bước của phễu chuyển đổi phiên (Session Funnel), tách biệt doanh thu thuần đơn hoàn tất với các đơn bị hủy/hoàn tiền, phát hiện sớm nhóm sản phẩm thu hút nhiều lượt xem nhưng tỷ lệ mua thấp để tối ưu chiến dịch, đồng thời theo dõi lưu lượng truy cập theo cửa sổ 5 phút gần thời gian thực (Near Real-Time). Xuất phát từ bài toán đó cùng yêu cầu học phần CS330 – Dữ liệu lớn (Lớp học phần 261IS33002, Nhóm 22), nhóm thực hiện Đề tài 22: \"Phân tích hành vi mua sắm đa kênh trên nền tảng Apache Spark và HDFS\".",
         style="DoanVB",
     )
 
-    _intro_sec("2. Phạm vi và mục tiêu nghiên cứu")
+    _add_leadin_doanvb(doc, "2. Phạm vi và mục tiêu nghiên cứu: ", "")
     doc.add_paragraph(
         "Thay vì xây dựng giao diện website bán hàng, đồ án tập trung thiết kế, cài đặt và kiểm chứng một đường ống xử lý dữ liệu (Data Pipeline) có khả năng mở rộng tuyến tính từ 1 triệu đến 10 triệu sự kiện trong chu kỳ 90 ngày, với phạm vi kỹ thuật gồm:",
         style="DoanVB",
@@ -1033,26 +1124,26 @@ def _add_front_matter_kltn(doc: Document) -> None:
         "Triển khai kho dữ liệu phân tầng Raw → Clean/Quarantine → Serving định dạng Apache Parquet trên HDFS (cụm Docker Compose tích hợp NameNode, DataNode, Kafka KRaft, PySpark 3.5.3 và Streamlit).",
         "Cài đặt trọn vẹn 5 chức năng bắt buộc F01–F05 bằng PySpark DataFrame/SQL và Spark Structured Streaming (cửa sổ 5 phút theo event_time, Watermark 10 phút, Checkpoint chống nhân đôi), kèm bộ kiểm thử tự động pytest (6/6 PASSED) và thực nghiệm Benchmark S/M/L, trường hợp tối ưu phản tác dụng và Streaming 100 vs 300 ev/s.",
     ]:
-        doc.add_paragraph(item, style="Tru")
+        doc.add_paragraph(item, style="Style Trừ")
 
-    _intro_sec("3. Bố cục báo cáo")
+    _add_leadin_doanvb(doc, "3. Bố cục báo cáo: ", "")
     doc.add_paragraph(
-        "Ngoài các trang bìa, lời cảm ơn, lời cam đoan, mục lục và danh mục tài liệu tham khảo, nội dung chính của báo cáo được tổ chức chặt chẽ thành 6 chương theo chuẩn khóa luận tốt nghiệp:",
+        "Ngoài các trang bìa, lời cảm ơn, lời cam đoan, mục lục, danh mục minh họa và tài liệu tham khảo, nội dung chính của báo cáo được tổ chức chặt chẽ thành 6 chương kết hợp chuẩn Khóa luận tốt nghiệp và quy chuẩn CS102:",
         style="DoanVB",
     )
     for ch in [
         "Chương 1: Cơ sở lý thuyết và công nghệ sử dụng.",
         "Chương 2: Phân tích nghiệp vụ và đặc tả yêu cầu.",
-        "Chương 3: Thiết kế hệ thống, mô hình dữ liệu và bộ sinh dữ liệu.",
-        "Chương 4: Cài đặt thuật toán PySpark và triển khai hệ thống.",
+        "Chương 3: Thiết kế hệ thống, mô hình dữ liệu 3 mức và bộ sinh dữ liệu.",
+        "Chương 4: Cài đặt thuật toán PySpark, kiểm chứng ràng buộc và triển khai hệ thống.",
         "Chương 5: Kiểm thử, thực nghiệm Benchmark và đánh giá hiệu năng.",
         "Chương 6: Kết luận và hướng phát triển.",
     ]:
-        doc.add_paragraph(ch, style="Tru")
+        doc.add_paragraph(ch, style="Style Trừ")
 
 
 # ==============================================================================
-# 4. NỘI DUNG CHÍNH 6 CHƯƠNG CHUẨN KLTN + ĐẦY ĐỦ ĐẶC TẢ CS330 ĐỀ TÀI 22
+# 4. NỘI DUNG CHÍNH 6 CHƯƠNG (100% ÁP DỤNG ĐÚNG STYLE CS102 CHO TỪNG ĐOẠN)
 # ==============================================================================
 def build_report(output_docx: Path) -> None:
     bench_path = PROJECT_ROOT / "reports" / "benchmark_results.json"
@@ -1064,7 +1155,6 @@ def build_report(output_docx: Path) -> None:
     fig_dir = PROJECT_ROOT / "reports" / "figures"
     logo_path = PROJECT_ROOT / "docs" / "assets" / "tlu_logo.png"
 
-    # Đọc bảng F02/F04 Mức S
     serving_dir = PROJECT_ROOT / "data_lake" / "serving"
     try:
         df_f02_ch = pd.read_parquet(serving_dir / "f02_funnel_by_channel").sort_values(
@@ -1109,11 +1199,11 @@ def build_report(output_docx: Path) -> None:
     _setup_styles_cs102(doc)
     _enable_update_fields_on_open(doc)
 
-    # Section 1: Trang bìa (có khung viền đôi đen, không đánh số trang)
+    # Section 1: Trang bìa (khung viền đôi đen, không số trang)
     _configure_page_setup(doc.sections[0], border_double=True)
     _add_cover_page(doc, logo_path)
 
-    # Section 2: Phần đầu KLTN (không viền bìa, không đánh số trang)
+    # Section 2: Phần đầu (không viền bìa, không số trang)
     sec2 = doc.add_section(WD_SECTION.NEW_PAGE)
     _configure_page_setup(sec2, border_double=False)
     sec2.footer.is_linked_to_previous = False
@@ -1126,7 +1216,6 @@ def build_report(output_docx: Path) -> None:
     sec3.header.is_linked_to_previous = False
     sec3.footer.is_linked_to_previous = False
 
-    # Đặt Start at 1 ở Section 3 (CS102 Bước 7)
     sectPr3 = sec3._sectPr
     pgNumType = sectPr3.find(qn("w:pgNumType"))
     if pgNumType is None:
@@ -1147,10 +1236,10 @@ def build_report(output_docx: Path) -> None:
         doc.add_paragraph(text, style="DoanVB")
 
     def p_tru(text: str) -> None:
-        doc.add_paragraph(text, style="Tru")
+        doc.add_paragraph(text, style="Style Trừ")
 
     def p_cong(text: str) -> None:
-        doc.add_paragraph(text, style="Cong")
+        doc.add_paragraph(text, style="Style Cộng")
 
     # ==========================================================================
     # CHƯƠNG 1. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ SỬ DỤNG
@@ -1165,7 +1254,7 @@ def build_report(output_docx: Path) -> None:
         "Đối chiếu trực tiếp vào Đề tài 22 – Phân tích hành vi mua sắm đa kênh, cả 5 đặc trưng kinh điển (5V) đều hiện hữu rõ nét và dẫn dắt trực tiếp quyết định lựa chọn kiến trúc công nghệ của nhóm như tổng hợp tại Bảng 1.1."
     )
     cap.add_caption(doc, "Bảng", 1, "Phân tích đặc trưng 5V của Dữ liệu lớn trong Đề tài 22 và giải pháp kỹ thuật")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Đặc trưng 5V", "Biểu hiện thực tế ở Đề tài 22", "Giải pháp công nghệ tương ứng"],
         [
@@ -1176,14 +1265,14 @@ def build_report(output_docx: Path) -> None:
             ["Value (Giá trị)", "Chỉ ra nút thắt rời bỏ trong phễu mua sắm, kênh quảng cáo chuyển đổi cao nhất và danh sách sản phẩm xem nhiều nhưng mua thấp.", "Trực quan hóa tương tác qua Streamlit Dashboard 5 Tab có bộ lọc Thời gian (UTC+7) và Kênh quảng cáo."],
         ],
         col_widths_cm=[3.0, 6.8, 6.7],
-        font_size_pt=11.5,
+        font_size_pt=12.0,
     )
 
     doc.add_paragraph("Nền tảng lưu trữ và xử lý dữ liệu phân tán", style="Heading 2")
 
     doc.add_paragraph("Hệ thống tệp phân tán HDFS và định dạng cột Apache Parquet", style="Heading 3")
-    _add_sublabel(doc, "a) Khái niệm")
     p_hdfs = doc.add_paragraph(style="DoanVB")
+    _set_run_font(p_hdfs.add_run("Khái niệm: "), size_pt=13.0, bold=True)
     _add_footnote(
         p_hdfs,
         1,
@@ -1197,21 +1286,22 @@ def build_report(output_docx: Path) -> None:
         ),
         size_pt=13.0,
     )
-    _add_sublabel(doc, "b) Đặc trưng và ứng dụng")
+    _add_leadin_doanvb(doc, "Đặc trưng, ứng dụng và lý do lựa chọn: ", "HDFS kết hợp Parquet mang lại 3 ưu thế kỹ thuật then chốt cho Đề tài 22:")
     p_tru("Phân vùng thư mục (Partitioning): tổ chức bảng click và order_item theo event_date và order_date giúp Spark thực hiện Partition Pruning, chỉ đọc đúng 30/90 thư mục ngày khi lọc truy vấn theo thời gian.")
     p_tru("Nén cột hiệu quả (Columnar Compression): các trường lặp giá trị cao như channel, device, event_type được nén từ điển kết hợp Snappy, giảm tới 4,86 lần dung lượng đĩa ở quy mô 10 triệu dòng.")
-    p_tru("Lý do lựa chọn: đáp ứng trực tiếp yêu cầu bắt buộc lưu trữ phân tầng HDFS Parquet và đọc ngược lại từ kho Clean đã ghi của học phần CS330.")
+    p_tru("Đáp ứng trực tiếp yêu cầu kiến trúc: bắt buộc lưu trữ phân tầng HDFS Parquet và đọc ngược lại từ kho Clean đã ghi để phục vụ phân tích F02–F04.")
 
     doc.add_paragraph("Apache Spark 3.5 (PySpark DataFrame / Spark SQL)", style="Heading 3")
-    _add_sublabel(doc, "a) Khái niệm")
-    p_vb(
-        "Apache Spark là công cụ tính toán phân tán trong bộ nhớ (in-memory computing) xây dựng trên đồ thị thực thi có hướng không chu trình (DAG), bộ tối ưu hóa truy vấn Catalyst Optimizer và động cơ quản lý bộ nhớ ngoài heap Tungsten. Phiên bản PySpark 3.5.3 cho phép lập trình viên khai thác toàn bộ sức mạnh DataFrame API, Spark SQL và cơ chế tối ưu thực thi động Adaptive Query Execution (AQE) bằng ngôn ngữ Python."
+    _add_leadin_doanvb(
+        doc,
+        "Khái niệm: ",
+        "Apache Spark là công cụ tính toán phân tán trong bộ nhớ (in-memory computing) xây dựng trên đồ thị thực thi có hướng không chu trình (DAG), bộ tối ưu hóa truy vấn Catalyst Optimizer và động cơ quản lý bộ nhớ ngoài heap Tungsten. Phiên bản PySpark 3.5.3 cho phép lập trình viên khai thác toàn bộ sức mạnh DataFrame API, Spark SQL và cơ chế tối ưu thực thi động Adaptive Query Execution (AQE) bằng ngôn ngữ Python.",
     )
-    _add_sublabel(doc, "b) Đặc trưng nổi bật và so sánh với Hadoop MapReduce")
+    _add_leadin_doanvb(doc, "Đặc trưng nổi bật và so sánh cơ chế xử lý: ", "")
     p_tru("Xử lý trong bộ nhớ (In-Memory) và Lazy Evaluation: Spark chỉ kích hoạt tính toán khi gặp Action (count, write), giúp Catalyst gộp nhiều phép biến đổi vào một giai đoạn (Whole-Stage Codegen) và giảm ghi đĩa trung gian so với MapReduce cổ điển.")
     p_tru("Chiến lược Join linh hoạt: hỗ trợ Broadcast Hash Join (BHJ) đẩy bảng nhỏ (< 10 MB) tới toàn bộ executor để tránh hoàn toàn chi phí mạng Shuffle so với Sort Merge Join (SMJ).")
     cap.add_caption(doc, "Bảng", 1, "So sánh cơ chế xử lý giữa Hadoop MapReduce, Apache Spark Batch và Spark Structured Streaming")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Tiêu chí so sánh", "Hadoop MapReduce", "Apache Spark Batch (F01–F04)", "Spark Structured Streaming (F05)"],
         [
@@ -1221,13 +1311,13 @@ def build_report(output_docx: Path) -> None:
             ["Khôi phục lỗi", "Chạy lại task từ block HDFS.", "Tái tính toán theo Lineage DAG.", "Lưu offset & state vào checkpointLocation."],
         ],
         col_widths_cm=[3.2, 4.1, 4.5, 4.7],
-        font_size_pt=11.5,
+        font_size_pt=12.0,
     )
     p_tru("Lý do lựa chọn: PySpark 3.5.3 thống nhất cả xử lý lô quy mô lớn (F01–F04) và xử lý luồng (F05) trên cùng một mã nguồn DataFrame dễ kiểm thử và tối ưu.")
 
     doc.add_paragraph("Apache Kafka (KRaft) và Spark Structured Streaming", style="Heading 3")
-    _add_sublabel(doc, "a) Khái niệm và đặc trưng")
     p_wm = doc.add_paragraph(style="DoanVB")
+    _set_run_font(p_wm.add_run("Khái niệm và đặc trưng: "), size_pt=13.0, bold=True)
     _add_footnote(
         p_wm,
         2,
@@ -1252,7 +1342,7 @@ def build_report(output_docx: Path) -> None:
     doc.add_paragraph("Docker Compose, Pytest, Git và Draw.io", style="Heading 3")
     p_tru("Docker Compose: đóng gói hạ tầng đa dịch vụ gồm Hadoop NameNode, DataNode, Apache Kafka KRaft, container PySpark và Streamlit Dashboard thành một cụm tái lập thống nhất qua một câu lệnh.")
     p_tru("Pytest & Git/GitHub: tự động hóa 6 ca kiểm thử đơn vị đối chứng đáp án tính tay và quản lý lịch sử mã nguồn minh bạch.")
-    p_tru("Draw.io (diagrams.net): công cụ thiết kế toàn bộ hệ thống sơ đồ phân tích và thiết kế chuẩn UML/ERD gồm Biểu đồ phân rã chức năng, Use Case, Kiến trúc Pipeline, ERD Crow's Foot, Activity Swimlane và Sequence Diagram.")
+    p_tru("Draw.io (diagrams.net): công cụ thiết kế toàn bộ 6 sơ đồ phân tích và thiết kế chuẩn UML/ERD đen trắng tối giản gồm Biểu đồ phân rã chức năng, Use Case, Kiến trúc Pipeline, ERD Crow's Foot, Activity Swimlane và Sequence Diagram.")
 
     # ==========================================================================
     # CHƯƠNG 2. PHÂN TÍCH NGHIỆP VỤ VÀ ĐẶC TẢ YÊU CẦU
@@ -1261,12 +1351,10 @@ def build_report(output_docx: Path) -> None:
 
     doc.add_paragraph("Mô tả bài toán và bối cảnh thương mại điện tử đa kênh", style="Heading 2")
 
-    doc.add_paragraph("Bối cảnh vận hành sàn TMĐT đa kênh", style="Heading 3")
+    doc.add_paragraph("Bối cảnh vận hành và thực trạng xử lý rời rạc", style="Heading 3")
     p_vb(
         "Một sàn thương mại điện tử đa kênh ghi nhận đồng thời hàng chục nghìn lượt truy cập mỗi ngày đến từ 6 kênh tiếp thị (organic, direct, google_ads, facebook_ads, tiktok_ads, email) trên 3 loại thiết bị (mobile, desktop, tablet) cho danh mục 10.000 sản phẩm thuộc 8 ngành hàng (Electronics, Fashion, Home, Beauty, Sports, Books, Grocery, Toys). Trong suốt chu kỳ 90 ngày, hành trình của mỗi khách hàng để lại vết nhật ký nhấp chuột (click logs) từ xem sản phẩm (view), thêm giỏ hàng (cart) đến hoàn tất mua (purchase), song hành với hệ thống đơn hàng chi tiết (order_item) ghi nhận trạng thái hoàn tất (completed), hủy (cancelled) hoặc hoàn tiền (refunded)."
     )
-
-    doc.add_paragraph("Thực trạng xử lý rời rạc và các vấn đề tồn tại", style="Heading 3")
     p_vb(
         "Khi vận hành ở quy mô hàng triệu bản ghi và xảy ra các chiến dịch khuyến mãi lớn (Sale Spike làm lưu lượng tăng vọt 3 lần, đồng thời 15% lưu lượng tập trung vào 1% sản phẩm hot gây lệch dữ liệu – Data Skew), các hệ thống báo cáo truyền thống thường gặp 4 nút thắt nghiêm trọng:"
     )
@@ -1280,7 +1368,7 @@ def build_report(output_docx: Path) -> None:
         "Mục tiêu của đồ án là xây dựng đường ống xử lý dữ liệu mở rộng đáp ứng đầy đủ 5 nhóm chức năng nghiệp vụ F01–F05 cùng hệ thống chỉ số KPI chuẩn hóa trình bày tại Bảng 2.1."
     )
     cap.add_caption(doc, "Bảng", 2, "Hệ thống chỉ số KPI cốt lõi và công thức tính toán trong Đề tài 22")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Nhóm", "Chỉ số KPI", "Công thức tính & Điều kiện chuẩn hóa", "Tác nhân khai thác"],
         [
@@ -1294,7 +1382,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[1.5, 3.8, 7.6, 3.6],
         center_align_cols={0},
-        font_size_pt=11.5,
+        font_size_pt=12.0,
     )
 
     doc.add_paragraph("Bảo vệ dữ liệu cá nhân và nguyên tắc dữ liệu mô phỏng", style="Heading 3")
@@ -1329,7 +1417,7 @@ def build_report(output_docx: Path) -> None:
     p_cong("Cách ly toàn bộ bản ghi lỗi vào tầng Quarantine kèm nhãn lý do error_reason tường minh; khử trùng theo khóa chính event_id và (order_id, line_id) giữ bản ghi đến sớm nhất; bảo đảm định luật loại trừ nhau Raw = Clean + Quarantine + Duplicate.")
     p_tru("F02 – Phân tích phễu chuyển đổi theo phiên (Session Funnel):")
     p_cong("Tính phễu chuyển đổi theo session_id bảo đảm chặt chẽ thứ tự thời gian t_view <= t_cart <= t_purchase, mẫu số mỗi bước là bước liền trước và không đếm trùng nhiều sự kiện purchase trong cùng phiên.")
-    p_tru("F03 – Tính doanh thu thuần đơn hoàn tất (Net Revenue):")
+    p_tru("F03 – Tính doanh thu thuần đơn hàng hoàn tất (Net Revenue):")
     p_cong("Chỉ ghi nhận dương SUM(qty * unit_price) cho status == 'completed'; trạng thái cancelled và refunded tính bằng 0; nối lấy channel từ bảng click và category từ bảng product; đối chứng khớp tuyệt đối 100% với tệp ground_truth.json.")
     p_tru("F04 – Phân tích sản phẩm xem nhiều nhưng tỷ lệ mua thấp:")
     p_cong("Xếp hạng top sản phẩm có số phiên xem lớn nhưng tỷ lệ chuyển đổi mua thấp nhất với ngưỡng lọc tối thiểu >= 100 view sessions; phân rã bổ sung theo chiều channel và device.")
@@ -1496,25 +1584,24 @@ def build_report(output_docx: Path) -> None:
     for uc in uc_specs:
         cap.add_caption(doc, "Bảng", 2, f"Đặc tả chi tiết Use Case {uc[0]} – {uc[1]}")
         _add_usecase_spec_table(doc, *uc)
-        doc.add_paragraph("", style="Normal").paragraph_format.space_after = Pt(2)
 
     # ==========================================================================
-    # CHƯƠNG 3. THIẾT KẾ HỆ THỐNG, MÔ HÌNH DỮ LIỆU VÀ BỘ SINH DỮ LIỆU
+    # CHƯƠNG 3. THIẾT KẾ HỆ THỐNG, MÔ HÌNH DỮ LIỆU 3 MỨC VÀ BỘ SINH DỮ LIỆU
     # ==========================================================================
-    doc.add_paragraph("THIẾT KẾ HỆ THỐNG, MÔ HÌNH DỮ LIỆU VÀ BỘ SINH DỮ LIỆU", style="Heading 1")
+    doc.add_paragraph("THIẾT KẾ HỆ THỐNG, MÔ HÌNH DỮ LIỆU 3 MỨC VÀ BỘ SINH DỮ LIỆU", style="Heading 1")
 
     doc.add_paragraph("Kiến trúc tổng thể Data Pipeline (Nguồn → Đích)", style="Heading 2")
     p_vb(
         "Đường ống dữ liệu của Đề tài 22 được thiết kế theo mô hình Medallion Data Lake (Raw → Clean/Quarantine → Serving) kết hợp kiến trúc Lambda gồm nhánh xử lý lô (Batch ETL F01–F04) và nhánh xử lý luồng gần thời gian thực (Streaming F05), thể hiện toàn cảnh 5 vùng xử lý tại Hình 3.1."
     )
-    _add_image_centered(doc, fig_dir / "fig_2_1_architecture.png", width_cm=16.2)
+    _add_image_centered(doc, fig_dir / "fig_2_1_architecture.png", width_cm=16.0)
     cap.add_caption(doc, "Hình", 3, "Kiến trúc tổng thể Data Pipeline Phân tích hành vi mua sắm đa kênh (Nguồn → Đích)")
 
     p_vb(
         "Điểm nhấn kiến trúc bắt buộc là tính tách rời giữa bước làm sạch và bước phân tích: Job F01 ghi kết quả sạch xuống kho Parquet tầng Clean (phân vùng theo ngày), sau đó Job F02–F04 bắt buộc đọc ngược lại từ kho Clean đã lưu thay vì truyền DataFrame trực tiếp trên RAM. Toàn bộ cụm hạ tầng được đóng gói trong tệp docker-compose.yml với 5 container độc lập phân bổ tài nguyên như Bảng 3.1."
     )
     cap.add_caption(doc, "Bảng", 3, "Kiến trúc 5 dịch vụ và phân bổ tài nguyên trong cụm Docker Compose")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Container / Dịch vụ", "Image / Công nghệ", "Cổng mở", "Giới hạn RAM", "Vai trò trong hệ thống"],
         [
@@ -1526,7 +1613,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[3.2, 3.8, 2.1, 2.2, 5.2],
         right_align_cols={3},
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
 
     doc.add_paragraph("Biểu đồ hoạt động và Biểu đồ tuần tự hệ thống", style="Heading 2")
@@ -1539,7 +1626,7 @@ def build_report(output_docx: Path) -> None:
     cap.add_caption(doc, "Hình", 3, "Biểu đồ hoạt động UML Activity Swimlane toàn bộ luồng xử lý F01 – F05")
 
     cap.add_caption(doc, "Bảng", 3, "Mô tả chi tiết các bước trong Biểu đồ hoạt động F01 – F05")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Bước", "Thành phần thực hiện", "Mô tả chi tiết hoạt động"],
         [
@@ -1554,7 +1641,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[1.4, 4.2, 10.9],
         center_align_cols={0},
-        font_size_pt=11.5,
+        font_size_pt=12.0,
     )
 
     doc.add_paragraph("Biểu đồ tuần tự luồng Batch ETL và Streaming Near Real-Time", style="Heading 3")
@@ -1564,25 +1651,54 @@ def build_report(output_docx: Path) -> None:
     _add_image_centered(doc, fig_dir / "fig_3_2_sequence_pipeline.png", width_cm=16.0)
     cap.add_caption(doc, "Hình", 3, "Biểu đồ tuần tự UML Sequence Diagram cho luồng Batch ETL (F01–F04) và Streaming (F05)")
 
-    doc.add_paragraph("Mô hình dữ liệu ERD và Đặc tả chi tiết các bảng dữ liệu", style="Heading 2")
+    doc.add_paragraph("Mô hình dữ liệu 3 mức (Khái niệm – Logic – Vật lý) và Từ điển dữ liệu", style="Heading 2")
 
-    doc.add_paragraph("Mô hình dữ liệu mức logic (ERD)", style="Heading 3")
+    doc.add_paragraph("Mô hình dữ liệu mức khái niệm và mức logic (ERD)", style="Heading 3")
     p_vb(
-        "Lược đồ quan hệ thực thể mức logic (ERD) theo ký pháp Crow's Foot thể hiện quan hệ 1:N giữa bảng danh mục product với hai bảng sự kiện click và order_item, đồng thời biểu diễn luồng dẫn xuất sang bảng cách ly lỗi quarantine_records và 5 bảng tổng hợp tầng serving_marts tại Hình 3.4."
+        "Kết hợp chuẩn phân tích cơ sở dữ liệu (3 mức Khái niệm → Logic → Vật lý) và chuẩn thiết kế KLTN, miền dữ liệu của hệ thống phân tách rõ hai nhóm dữ liệu: nhóm dữ liệu danh mục (product) và nhóm dữ liệu giao dịch/sự kiện chi tiết (click, order_item), cùng hai tầng dẫn xuất (quarantine_records và serving_marts). Ở mức khái niệm và logic, lược đồ ERD Crow's Foot tại Hình 3.4 và Bảng giải thích mối quan hệ 3.3 xác định chặt chẽ cấu trúc thực thể, khóa chính (PK), khóa ngoại (FK) và bản số quan hệ."
     )
     _add_image_centered(doc, fig_dir / "fig_2_2_erd_schema.png", width_cm=16.0)
-    cap.add_caption(doc, "Hình", 3, "Mô hình dữ liệu mức logic (ERD) của hệ thống Phân tích hành vi mua sắm đa kênh")
+    cap.add_caption(doc, "Hình", 3, "Mô hình dữ liệu mức logic (ERD Crow's Foot) của hệ thống Phân tích hành vi mua sắm đa kênh")
 
-    doc.add_paragraph("Đặc tả chi tiết các thực thể và Từ điển dữ liệu", style="Heading 3")
-    p_vb(
-        "Tương ứng với mô hình mức logic ở Hình 3.4, dưới đây là đặc tả chi tiết khóa chính (PK), khóa ngoại (FK), mối quan hệ và bảng từ điển cột của từng thực thể nguồn (click, order_item, product) theo chuẩn đặc tả KLTN."
+    cap.add_caption(doc, "Bảng", 3, "Giải thích chi tiết các mối quan hệ giữa các thực thể trong lược đồ ERD")
+    _add_cs102_table(
+        doc,
+        ["Thực thể A", "Thực thể B", "Bản số", "Mô tả mối quan hệ nghiệp vụ"],
+        [
+            ["product", "click", "1 : N", "Một sản phẩm có thể xuất hiện trong nhiều sự kiện click (view/cart/purchase); một bản ghi click sạch tham chiếu đúng một product_id."],
+            ["product", "order_item", "1 : N", "Một sản phẩm có thể xuất hiện trên nhiều dòng chi tiết đơn hàng; mỗi dòng order_item hợp lệ phải gắn với một product_id tồn tại."],
+            ["click (session)", "order_item", "1 : N (Logic)", "Một phiên mua sắm (session_id) phát sinh từ kênh quảng cáo có thể tạo một hoặc nhiều dòng order_item; dùng để nối lấy channel cho F03."],
+            ["click / order_item", "quarantine_records", "N : 1 (Dẫn xuất)", "Các bản ghi nguồn vi phạm ràng buộc được Job F01 cách ly sang bảng Quarantine kèm cột error_reason để kiểm toán."],
+            ["Clean Tables", "serving_marts", "N : M (Tổng hợp)", "Từ 3 bảng Clean Parquet đọc ngược lại, các Job F01–F05 tổng hợp nên 5 bảng Serving Parquet đối chứng độc lập với ground_truth.json."],
+        ],
+        col_widths_cm=[3.0, 3.2, 2.3, 8.0],
+        center_align_cols={2},
+        font_size_pt=11.5,
     )
 
-    _add_sublabel(doc, "a) Thực thể click (Tệp nguồn clicks/*.jsonl)")
-    p_tru("Mô tả: Lưu trữ nhật ký hành vi nhấp chuột đa kênh của người dùng trong các phiên truy cập.")
-    p_tru("Khóa chính: event_id (STRING); Khóa ngoại: product_id tham chiếu bảng product (quan hệ 1:N; mỗi sản phẩm có thể có nhiều sự kiện click, cho phép null ở 1% bản ghi tiêm lỗi để F01 cách ly vào Quarantine).")
+    doc.add_paragraph("Mô hình dữ liệu mức vật lý và các ràng buộc toàn vẹn", style="Heading 3")
+    p_vb(
+        "Ở mức vật lý (Physical Storage Model), dữ liệu không nằm trong bảng RDBMS đơn máy mà được phân tầng trực tiếp trên hệ thống tệp phân tán HDFS (chế độ Docker: `hdfs://namenode:9000/cs330/project22/`) hoặc thư mục cục bộ tương đương (`data_lake/` ở chế độ Local) với chiến lược lưu trữ và ràng buộc toàn vẹn như sau:"
+    )
+    p_tru("Cấu trúc thư mục vật lý phân tầng:")
+    p_cong("Tầng Raw (`/cs330/project22/raw/`): lưu nguyên bản `clicks/*.jsonl`, `order_items/*.csv`, `products/products.csv` bảo toàn dấu vết nguồn.")
+    p_cong("Tầng Clean (`/cs330/project22/clean/`): lưu định dạng Apache Parquet nén Snappy, phân vùng vật lý theo ngày (`clicks/event_date=YYYY-MM-DD/`, `order_items/order_date=YYYY-MM-DD/`, `products/`) kèm `repartition(date)` chống Small File Problem.")
+    p_cong("Tầng Quarantine (`/cs330/project22/quarantine/`): lưu Parquet các bản ghi lỗi kèm cột `error_reason` phục vụ đối soát chất lượng dữ liệu.")
+    p_cong("Tầng Serving & Checkpoint (`/cs330/project22/serving/` và `/checkpoints/f05_clicks_5m/`): lưu 5 bảng tổng hợp phục vụ Streamlit Dashboard và trạng thái offset/state của Spark Structured Streaming.")
+    p_tru("Hệ thống 5 nhóm ràng buộc toàn vẹn dữ liệu được thực thi tường minh trong PySpark:")
+    p_cong("Ràng buộc Khóa chính (Primary Key / Unique): duy nhất trên `product_id` (bảng product), `event_id` (bảng click) và cặp `(order_id, line_id)` (bảng order_item) bằng Window `row_number()`.")
+    p_cong("Ràng buộc Khóa ngoại (Foreign Key): mọi `product_id` trong `click` và `order_item` phải khớp tồn tại trong bảng `product` (kiểm tra bằng Broadcast Left Join).")
+    p_cong("Ràng buộc Not Null: bắt buộc không rỗng đối với các khóa chính, `user_id`, `session_id`, `event_time`, `ingest_time`, `order_time` và `product_id`.")
+    p_cong("Ràng buộc miền giá trị (Check Constraint): `event_type IN ('view','cart','purchase')`, `status IN ('completed','cancelled','refunded')`, `device IN ('mobile','desktop','tablet')`, `qty > 0`, `unit_price > 0`, `list_price > 0`.")
+    p_cong("Ràng buộc thời gian & chuẩn hóa tiền tệ: toàn bộ mốc thời gian lưu chuẩn ISO-8601 UTC; mọi phép tính doanh thu thuần dùng kiểu `DECIMAL(18, 2)` thay cho `DOUBLE`.")
+
+    doc.add_paragraph("Đặc tả từ điển dữ liệu chi tiết các bảng nguồn và tầng Serving", style="Heading 3")
+    p_vb(
+        "Chi tiết tên trường, kiểu dữ liệu vật lý, thuộc tính bắt buộc, miền giá trị và ý nghĩa nghiệp vụ của 3 bảng nguồn (click, order_item, product), tệp Ground Truth và 5 bảng Parquet tầng Serving được đặc tả đầy đủ từ Bảng 3.4 đến Bảng 3.7."
+    )
+
     cap.add_caption(doc, "Bảng", 3, "Chi tiết cấu trúc bảng dữ liệu sự kiện click (JSON Lines)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["STT", "Tên trường", "Kiểu dữ liệu", "Bắt buộc", "Miền giá trị / Ràng buộc", "Mô tả"],
         [
@@ -1601,11 +1717,8 @@ def build_report(output_docx: Path) -> None:
         font_size_pt=11.0,
     )
 
-    _add_sublabel(doc, "b) Thực thể order_item (Tệp nguồn order_items/*.csv)")
-    p_tru("Mô tả: Lưu trữ chi tiết từng dòng sản phẩm thuộc đơn hàng phát sinh từ phiên mua sắm.")
-    p_tru("Khóa chính kép: (order_id, line_id); Khóa ngoại: product_id → product (1:N) và session_id → click (liên kết lấy kênh quảng cáo tính doanh thu thuần F03).")
     cap.add_caption(doc, "Bảng", 3, "Chi tiết cấu trúc bảng dữ liệu chi tiết đơn hàng order_item (CSV)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["STT", "Tên trường", "Kiểu dữ liệu", "Bắt buộc", "Miền giá trị / Ràng buộc", "Mô tả"],
         [
@@ -1624,9 +1737,8 @@ def build_report(output_docx: Path) -> None:
         font_size_pt=11.0,
     )
 
-    _add_sublabel(doc, "c) Thực thể product (products.csv) và Tệp đối chứng Ground Truth")
     cap.add_caption(doc, "Bảng", 3, "Chi tiết cấu trúc bảng product và tệp đối chứng ground_truth.json / manifest.json")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Bảng / Tệp", "Trường / Khóa chính", "Kiểu dữ liệu", "Ý nghĩa và vai trò kiểm chứng"],
         [
@@ -1637,15 +1749,11 @@ def build_report(output_docx: Path) -> None:
             ["manifest.json", "seed, n_clicks, total_bytes", "JSON", "Lưu thông số tái lập quy mô S/M/L và thống kê tệp đầu ra."],
         ],
         col_widths_cm=[3.0, 4.2, 2.5, 6.8],
-        font_size_pt=11.5,
+        font_size_pt=12.0,
     )
 
-    doc.add_paragraph("Thiết kế 5 bảng Parquet tầng Serving", style="Heading 3")
-    p_vb(
-        "Để Streamlit Dashboard và các công cụ báo cáo phản hồi tức thời mà không cần quét lại 10 triệu dòng dữ liệu chi tiết, tầng Serving lưu trữ sẵn 5 nhóm bảng tổng hợp định dạng Parquet như trình bày tại Bảng 3.6."
-    )
     cap.add_caption(doc, "Bảng", 3, "Thiết kế 5 bảng Parquet tầng Serving phục vụ Streamlit Dashboard")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Tên bảng Serving", "Chức năng", "Khóa phân nhóm / Cột trọng tâm", "Mục đích trực quan"],
         [
@@ -1657,7 +1765,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[4.0, 1.6, 6.3, 4.6],
         center_align_cols={1},
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
 
     doc.add_paragraph("Thiết kế bộ sinh dữ liệu mô phỏng (Generator CLI) và Ground Truth", style="Heading 2")
@@ -1670,7 +1778,7 @@ def build_report(output_docx: Path) -> None:
     p_tru("Tiêm lỗi có kiểm soát và Ground Truth độc lập: chèn chính xác 1% bản ghi trùng event_id, 1% thiếu product_id ở view/cart, 2% bản ghi đến muộn (ingest_time > event_time từ 3–20 phút), cùng ~0,2% lỗi khóa ngoại/miền giá trị. Trong lúc sinh, tổng doanh thu đơn completed được cộng bằng số nguyên cents để ghi vào ground_truth.json mà không phụ thuộc Spark.")
 
     cap.add_caption(doc, "Bảng", 3, "Cấu hình 4 quy mô dữ liệu của bộ Generator CLI (chu kỳ 90 ngày UTC, seed = 42)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Quy mô", "Số Clicks", "Users", "Products", "Order Items", "Dung lượng Raw", "Mục đích sử dụng"],
         [
@@ -1685,9 +1793,9 @@ def build_report(output_docx: Path) -> None:
     )
 
     # ==========================================================================
-    # CHƯƠNG 4. CÀI ĐẶT THUẬT TOÁN PYSPARK VÀ TRIỂN KHAI HỆ THỐNG
+    # CHƯƠNG 4. CÀI ĐẶT THUẬT TOÁN PYSPARK, KIỂM CHỨNG RÀNG BUỘC VÀ TRIỂN KHAI
     # ==========================================================================
-    doc.add_paragraph("CÀI ĐẶT THUẬT TOÁN PYSPARK VÀ TRIỂN KHAI HỆ THỐNG", style="Heading 1")
+    doc.add_paragraph("CÀI ĐẶT THUẬT TOÁN PYSPARK, KIỂM CHỨNG RÀNG BUỘC VÀ TRIỂN KHAI", style="Heading 1")
 
     doc.add_paragraph("Cài đặt môi trường và cụm Docker Compose", style="Heading 2")
     p_vb(
@@ -1696,12 +1804,14 @@ def build_report(output_docx: Path) -> None:
     p_tru("Chế độ Local (--mode local): chạy Spark local[*] trên hệ thống tệp cục bộ (tự động cấu hình HADOOP_HOME trỏ vào winutils.exe khi chạy trên Windows), thích hợp cho kiểm thử nhanh và đo Benchmark S/M/L.")
     p_tru("Chế độ Docker (--mode docker): vận hành trên cụm 5 container Docker Compose gồm NameNode/DataNode HDFS thật (hdfs://namenode:9000/cs330/project22/), Apache Kafka 3.7.1 KRaft (cấu hình user 0:0 ghi bền vững vào volume kafka_data), container PySpark tích hợp sẵn 4 tệp JAR Kafka Connector tải từ Google Maven Mirror và container Streamlit Dashboard.")
 
-    doc.add_paragraph("Thuật toán F01 – Nạp, làm sạch, cách ly lỗi và khử trùng", style="Heading 2")
+    doc.add_paragraph("Thuật toán F01 và Kiểm chứng các trường hợp vi phạm ràng buộc", style="Heading 2")
+
+    doc.add_paragraph("Thứ tự kiểm định Quarantine trước và Khử trùng Window sau", style="Heading 3")
     p_vb(
         "Điểm quyết định độ chính xác của Job F01 (src/jobs/f01_ingest_clean.py) là thứ tự thực hiện kiểm định lỗi trước khi khử trùng. Nếu chạy dropDuplicates() trước khi lọc Quarantine, một bản ghi bị hỏng ở lần xuất hiện đầu tiên có thể che mất bản ghi sạch xuất hiện sau hoặc phá vỡ đẳng thức phân loại loại trừ nhau. Vì vậy, F01 triển khai quy trình 4 bước: (1) đọc Raw bằng StructType tường minh chế độ PERMISSIVE; (2) đánh dấu error_reason theo ma trận ưu tiên tại Bảng 4.1; (3) tách toàn bộ dòng có error_reason != NULL vào bảng Quarantine; (4) chỉ áp dụng Window phân vùng khóa chính trên tập bản ghi hợp lệ để tách _rn == 1 (Clean) và _rn > 1 (Duplicate)."
     )
     cap.add_caption(doc, "Bảng", 4, "Ma trận quy tắc kiểm định chất lượng và gắn nhãn lỗi error_reason ở Job F01")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Bảng", "Thứ tự ưu tiên", "Điều kiện kiểm tra lỗi", "Nhãn error_reason"],
         [
@@ -1716,7 +1826,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[2.1, 2.0, 7.6, 4.8],
         center_align_cols={1},
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
     _add_code_box(
         doc,
@@ -1734,9 +1844,28 @@ def build_report(output_docx: Path) -> None:
         ],
     )
 
-    doc.add_paragraph("Thuật toán F02 – Phân tích phễu chuyển đổi theo phiên (Session Funnel)", style="Heading 2")
+    doc.add_paragraph("Minh họa các tình huống dữ liệu vi phạm ràng buộc và giải thích xử lý", style="Heading 3")
     p_vb(
-        "Thay vì thực hiện nhiều phép self-join tốn kém giữa các bảng view, cart và purchase, Job F02 (src/jobs/f02_f04_analytics.py) gom toàn bộ sự kiện của mỗi phiên trong duy nhất một lần Shuffle (groupBy('session_id')) bằng collect_list(struct(event_ts, event_type)), sau đó sử dụng bộ hàm bậc cao Higher-Order Functions (F.filter, F.array_min) để kiểm tra chặt chẽ điều kiện t_view <= t_cart <= t_purchase. Cách tiếp cận này vừa loại bỏ hoàn toàn phiên sai thứ tự (cart trước view), vừa bảo đảm mỗi phiên có nhiều sự kiện purchase vẫn chỉ được tính đúng 1 phiên mua thành công."
+        "Tương tự phương pháp kiểm chứng ràng buộc cơ sở dữ liệu (vi phạm Not Null, Check, Khóa ngoại, Khóa chính), hệ thống F01 xử lý tường minh 4 nhóm lỗi tiêu biểu như sau:"
+    )
+    p_tru("Tình huống 1 – Vi phạm ràng buộc Not Null (thiếu product_id ở view/cart):")
+    p_cong("Bản ghi mẫu: `{\"event_id\":\"E09\",\"event_type\":\"view\",\"product_id\":null,\"channel\":\"organic\"}`.")
+    p_cong("Giải thích xử lý: Trường `product_id` bắt buộc để liên kết danh mục sản phẩm cho F04; F01 gắn nhãn `error_reason = 'null_product_id'` và chuyển sang Quarantine thay vì xóa im lặng.")
+    p_tru("Tình huống 2 – Vi phạm ràng buộc Khóa ngoại (Foreign Key):")
+    p_cong("Bản ghi mẫu: `order_id='O05', line_id=1, product_id='P999', qty=1, unit_price=50.00, status='completed'`.")
+    p_cong("Giải thích xử lý: Khi thực hiện Left Broadcast Join với bảng `product`, mã `'P999'` không tồn tại trong danh mục (`prod_check IS NULL`); F01 gán `error_reason = 'invalid_product_fk'` và cách ly vào Quarantine để không làm sai lệch doanh thu theo ngành hàng.")
+    p_tru("Tình huống 3 – Vi phạm ràng buộc miền giá trị (Check Constraint):")
+    p_cong("Bản ghi mẫu: `order_id='O04', line_id=1, product_id='P01', qty=0, unit_price=80.00, status='completed'`.")
+    p_cong("Giải thích xử lý: Điều kiện kiểm tra yêu cầu số lượng `qty > 0` và đơn giá `unit_price > 0`; bản ghi `qty = 0` bị gán `error_reason = 'invalid_qty'` và đưa vào Quarantine.")
+    p_tru("Tình huống 4 – Vi phạm tính duy nhất Khóa chính (Duplicate):")
+    p_cong("Bản ghi mẫu: hai sự kiện cùng `event_id='E01'` có `ingest_time` lần lượt là `10:00:01Z` và `10:00:05Z`.")
+    p_cong("Giải thích xử lý: Cả hai đều hợp lệ về định dạng nên đi qua bước Window `partitionBy('event_id').orderBy('ingest_ts')`; bản ghi đến sớm hơn (`_rn == 1`) vào bảng Clean, bản ghi đến sau (`_rn == 2`) được đếm vào `duplicate_count` bảo toàn 100% đẳng thức `Raw = Clean + Quarantine + Dup`.")
+
+    doc.add_paragraph("Thuật toán phân tích Batch F02, F03 và F04 (Window, Higher-Order & JOIN)", style="Heading 2")
+
+    doc.add_paragraph("F02 – Session Funnel 1 Shuffle bằng Higher-Order Functions", style="Heading 3")
+    p_vb(
+        "Thay vì thực hiện nhiều phép Self-Join tốn kém giữa các bảng view, cart và purchase, Job F02 (src/jobs/f02_f04_analytics.py) gom toàn bộ sự kiện của mỗi phiên trong duy nhất một lần Shuffle (groupBy('session_id')) bằng collect_list(struct(event_ts, event_type)), sau đó sử dụng bộ hàm bậc cao Higher-Order Functions (F.filter, F.array_min) để kiểm tra chặt chẽ điều kiện t_view <= t_cart <= t_purchase. Cách tiếp cận này vừa loại bỏ hoàn toàn phiên sai thứ tự (cart trước view), vừa bảo đảm mỗi phiên có nhiều sự kiện purchase vẫn chỉ được tính đúng 1 phiên mua thành công."
     )
     _add_code_box(
         doc,
@@ -1751,7 +1880,7 @@ def build_report(output_docx: Path) -> None:
         ],
     )
 
-    doc.add_paragraph("Thuật toán F03 – Tính doanh thu thuần đơn hàng hoàn tất (Net Revenue)", style="Heading 2")
+    doc.add_paragraph("F03 – Net Revenue DECIMAL(18,2) và Chiến lược phép nối JOIN", style="Heading 3")
     p_f03 = doc.add_paragraph(style="DoanVB")
     _add_footnote(
         p_f03,
@@ -1762,36 +1891,38 @@ def build_report(output_docx: Path) -> None:
     )
     _set_run_font(
         p_f03.add_run(
-            ", Job F03 ép kiểu unit_price sang DECIMAL(18, 2) trước khi nhân với qty. Các dòng có status == 'cancelled' hoặc 'refunded' được gán doanh thu thuần = 0.00. Đồng thời, hệ thống thực hiện Broadcast Hash Join"
+            ", Job F03 ép kiểu unit_price sang DECIMAL(18, 2) trước khi nhân với qty. Các dòng có status == 'cancelled' hoặc 'refunded' được gán doanh thu thuần = 0.00. Quá trình làm giàu chiều phân tích kết hợp hai loại phép JOIN đặc trưng:"
         ),
         size_pt=13.0,
     )
+    p_tru("Left Outer Join giữa `orders_clean` và bảng ánh xạ `(session_id → channel)` rút gọn từ `clicks_clean`: bảo toàn 100% đơn hàng hoàn tất ngay cả khi phiên click tương ứng bị thiếu hoặc cách ly, gán kênh mặc định `'unknown'` nếu khuyết.")
+    p_bj = doc.add_paragraph(style="Style Trừ")
     _add_footnote(
-        p_f03,
+        p_bj,
         5,
-        "",
+        "Broadcast Hash Join với bảng danh mục `products_clean` để lấy `category`",
         "Broadcast Hash Join sao chép bảng nhỏ (products_clean ~10.000 dòng, < 1 MB) vào RAM mỗi Executor để join tại chỗ mà không phát sinh pha Shuffle tốn kém trên bảng lớn.",
         footnotes,
     )
     _set_run_font(
-        p_f03.add_run(
-            " với bảng products_clean để lấy category và nối lấy channel từ bảng session click, sau đó chuyển order_time sang múi giờ Asia/Ho_Chi_Minh để tổng hợp doanh thu theo ngày/kênh/ngành hàng và đối chứng khớp 100,00% tới từng cent với ground_truth.json."
+        p_bj.add_run(
+            ": tránh hoàn toàn pha SortMergeJoin gây Shuffle mạng, sau đó chuyển `order_time` sang múi giờ `Asia/Ho_Chi_Minh` và đối chứng khớp tuyệt đối 100,00% tới từng cent với `ground_truth.json`."
         ),
         size_pt=13.0,
     )
 
-    doc.add_paragraph("Thuật toán F04 – Phân tích sản phẩm xem nhiều nhưng tỷ lệ mua thấp", style="Heading 2")
+    doc.add_paragraph("F04 – Phân tích sản phẩm xem nhiều nhưng tỷ lệ mua thấp", style="Heading 3")
     p_vb(
-        "Job F04 thực hiện nhóm clicks_clean theo bộ khóa (product_id, session_id, channel, device) nhằm tránh một khách hàng tải lại trang nhiều lần làm sai lệch lượt xem sản phẩm. Ở bước tổng hợp theo product_id, hệ thống đếm số phiên có xem (view_sessions) và số phiên có mua hợp lệ (purchase_sessions), áp dụng bộ lọc tối thiểu view_sessions >= 100 để loại trừ nhiễu thống kê mẫu nhỏ, nối Broadcast lấy category/list_price và sắp xếp ưu tiên sản phẩm có tỷ lệ chuyển đổi mua thấp nhất kèm lượt xem lớn nhất. Song song đó, hệ thống xuất bảng phân rã hiệu suất chuyển đổi theo Channel × Device phục vụ bộ phận Marketing."
+        "Job F04 nhóm `clicks_clean` theo bộ khóa `(product_id, session_id, channel, device)` nhằm tránh một khách hàng tải lại trang nhiều lần làm sai lệch lượt xem sản phẩm. Ở bước tổng hợp theo `product_id`, hệ thống đếm số phiên có xem (`view_sessions`) và số phiên có mua hợp lệ (`purchase_sessions`), áp dụng bộ lọc tối thiểu `view_sessions >= 100` để loại trừ nhiễu thống kê mẫu nhỏ, nối Broadcast lấy `category`/`list_price` và sắp xếp ưu tiên sản phẩm có tỷ lệ chuyển đổi mua thấp nhất kèm lượt xem lớn nhất. Song song đó, hệ thống xuất bảng phân rã hiệu suất chuyển đổi theo Channel × Device phục vụ bộ phận Marketing."
     )
 
     doc.add_paragraph("Thuật toán F05 – Spark Structured Streaming và Streamlit Dashboard", style="Heading 2")
     p_vb(
         "Nhánh xử lý luồng (src/jobs/f05_structured_streaming.py và f05_stream_producer.py) giải quyết đồng thời 3 bài toán cốt lõi của Streaming hiện đại:"
     )
-    p_tru("Xử lý dữ liệu đến muộn bằng Event-Time & Watermark: gom nhóm theo window('event_ts', '5 minutes') kết hợp withWatermark('event_ts', '10 minutes') và dropDuplicates(['event_id', 'event_ts']), cho phép cập nhật chính xác 2% bản ghi đến muộn đồng thời tự giải phóng state cũ khỏi RAM.")
-    p_tru("Chống nhân đôi số liệu khi chạy lại (Idempotent Checkpoint): cấu hình option('checkpointLocation', ...) và cài đặt hàm foreachBatch hợp nhất kết quả micro-batch vào bảng đích Parquet theo khóa duy nhất (window_start_utc, window_end_utc, channel) bằng thao tác ghi đè nguyên tử.")
-    p_tru("Trực quan hóa đa chiều trên Streamlit Dashboard (src/dashboard/app.py): đọc trực tiếp 5 bảng Serving Parquet, tự động quy đổi UTC sang Asia/Ho_Chi_Minh (UTC+7), cung cấp bộ lọc động Ngày và Kênh đồng bộ trên toàn bộ 5 Tab phân tích.")
+    p_tru("Xử lý dữ liệu đến muộn bằng Event-Time & Watermark: gom nhóm theo `window('event_ts', '5 minutes')` kết hợp `withWatermark('event_ts', '10 minutes')` và `dropDuplicates(['event_id', 'event_ts'])`, cho phép cập nhật chính xác 2% bản ghi đến muộn đồng thời tự giải phóng state cũ khỏi RAM.")
+    p_tru("Chống nhân đôi số liệu khi chạy lại (Idempotent Checkpoint): cấu hình `option('checkpointLocation', ...)` và cài đặt hàm `foreachBatch` hợp nhất kết quả micro-batch vào bảng đích Parquet theo khóa duy nhất `(window_start_utc, window_end_utc, channel)` bằng thao tác ghi đè nguyên tử.")
+    p_tru("Trực quan hóa đa chiều trên Streamlit Dashboard (`src/dashboard/app.py`): đọc trực tiếp 5 bảng Serving Parquet, tự động quy đổi UTC sang `Asia/Ho_Chi_Minh (UTC+7)`, cung cấp bộ lọc động Ngày và Kênh đồng bộ trên toàn bộ 5 Tab phân tích.")
 
     # ==========================================================================
     # CHƯƠNG 5. KIỂM THỬ, THỰC NGHIỆM BENCHMARK VÀ ĐÁNH GIÁ HIỆU NĂNG
@@ -1803,7 +1934,7 @@ def build_report(output_docx: Path) -> None:
         "Để xác minh tính đúng đắn tuyệt đối của logic lập trình trước khi mở rộng lên 10 triệu bản ghi, nhóm xây dựng bộ dữ liệu kiểm thử tính tay nhỏ gồm đúng 20 sự kiện click và 7 dòng order_item bao phủ đầy đủ mọi tình huống biên (thiếu product_id, lỗi khóa ngoại, sự kiện trùng lặp, sự kiện đến muộn 180 giây, phiên sai thứ tự cart trước view, phiên mua lặp 2 lần, đơn cancelled/refunded, ngưỡng lọc F04 và restart checkpoint F05) tại tests/test_pipeline_f01_f04.py."
     )
     cap.add_caption(doc, "Bảng", 5, "Kết quả thực thi bộ kiểm thử tự động Pytest trên bộ dữ liệu tính tay (6/6 PASSED)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Mã ca kiểm thử", "Phạm vi kiểm tra", "Đáp án tính tay kỳ vọng", "Kết quả"],
         [
@@ -1816,7 +1947,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[4.8, 3.6, 6.3, 1.8],
         center_align_cols={3},
-        font_size_pt=10.8,
+        font_size_pt=11.0,
     )
     _add_image_centered(doc, fig_dir / "img_4_5_cli_pytest_running.png", width_cm=15.6)
     cap.add_caption(doc, "Ảnh", 5, "Kết quả chạy thật bộ kiểm thử tự động pytest (6/6 PASSED) và đối chứng Ground Truth mức S")
@@ -1848,7 +1979,7 @@ def build_report(output_docx: Path) -> None:
                 f"${b['net_revenue_completed']:,.2f} (100%)",
             ]
         )
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Quy mô", "Tổng Clicks", "Order Items", "Raw (JSON/CSV)", "Clean Parquet (Snappy)", "Tỷ lệ nén", "F03 Net Revenue (Khớp GT)"],
         gt_rows,
@@ -1886,7 +2017,7 @@ def build_report(output_docx: Path) -> None:
                 f"{b['speedup_x']:.2f}x",
             ]
         )
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Cấu hình đo", "Init Med", "Run 1", "Run 2", "Run 3", "Proc Med", "Rec/s", "Tăng tốc"],
         run_rows,
@@ -1920,7 +2051,7 @@ def build_report(output_docx: Path) -> None:
         "Trên tập dữ liệu quy mô S (1.000.000 clicks trong 90 ngày), kết quả phân tích phễu F02 tại Bảng 5.4 và Đồ thị 5.4 cho thấy sự phân hóa hiệu quả tiếp thị rất rõ rệt giữa các kênh: nhóm kênh email và google_ads đạt tỷ lệ chuyển đổi toàn phễu cao gấp 3,7 đến 5,1 lần so với nhóm mạng xã hội tiktok_ads và facebook_ads. Đồng thời Đồ thị 5.5 tái hiện rõ nét 3 đợt khuyến mãi Sale Spike đẩy doanh thu thuần mỗi ngày tăng vọt gấp 3 lần lên ngưỡng ~175.000 USD/ngày."
     )
     cap.add_caption(doc, "Bảng", 5, "Kết quả phễu chuyển đổi Session Funnel (F02) theo 6 Kênh quảng cáo ở Mức S")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Kênh quảng cáo", "View Sessions", "Cart Sessions", "Purchase Sessions", "View → Cart", "Cart → Buy", "Overall CR"],
         [
@@ -1938,7 +2069,7 @@ def build_report(output_docx: Path) -> None:
     cap.add_caption(doc, "Đồ thị", 5, "Diễn biến doanh thu thuần 90 ngày (UTC+7) và 3 đợt Sale tăng vọt 3 lần")
 
     cap.add_caption(doc, "Bảng", 5, "Top 10 sản phẩm có lượt xem cao nhưng tỷ lệ chuyển đổi mua thấp nhất (F04 – Mức S)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Mã SP", "Ngành hàng", "Giá niêm yết", "View Sessions", "Purchase Sessions", "Conversion Rate"],
         [
@@ -1947,14 +2078,14 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[2.2, 3.0, 2.8, 3.0, 3.0, 2.5],
         right_align_cols={2, 3, 4, 5},
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
 
     p_vb(
         "Đối với nhánh xử lý luồng F05, thực nghiệm được tiến hành ở hai mức tốc độ phát sự kiện đầu vào là 100 event/s (3.000 sự kiện) và 300 event/s (6.000 sự kiện) thu thập trực tiếp từ nhật ký `query.recentProgress` (reports/f05_stream_progress.jsonl) tổng hợp tại Bảng 5.6 và Đồ thị 5.6."
     )
     cap.add_caption(doc, "Bảng", 5, "Kết quả Benchmark Spark Structured Streaming ở 2 tốc độ phát (100 ev/s và 300 ev/s)")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Tốc độ phát", "Sự kiện phát", "Throughput TB", "p95 Latency", "Backlog đỉnh", "Dropped (Watermark)"],
         [
@@ -1970,7 +2101,7 @@ def build_report(output_docx: Path) -> None:
         ],
         col_widths_cm=[2.4, 2.6, 3.1, 2.8, 3.0, 2.6],
         right_align_cols={1, 2, 3, 4, 5},
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
     p_vb(
         "Khi tăng tốc độ phát từ 100 ev/s lên 300 ev/s, thông lượng xử lý trung bình tăng gấp 3,71 lần (từ 32,72 ev/s lên 121,54 ev/s) do mỗi micro-batch gom được nhiều sự kiện hơn (backlog đỉnh 3.708 dòng), giúp khấu hao chi phí I/O cố định (~24–29 giây/batch) của thao tác ghi đè Parquet qua foreachBatch trên hệ thống tệp cục bộ Windows. Số bản ghi bị loại bỏ bởi watermark bằng 0 chứng minh ngưỡng 10 phút thu nhận trọn vẹn luồng sự kiện đến muộn."
@@ -2004,7 +2135,7 @@ def build_report(output_docx: Path) -> None:
         "Qua quá trình phân tích, thiết kế, cài đặt và kiểm chứng thực nghiệm trên cả 3 quy mô S / M / L (tới 10.000.000 sự kiện click) lẫn cụm Docker HDFS thật, đồ án đã hoàn thành 100% các mục tiêu và đặc tả của Đề tài 22 học phần CS330, được tổng hợp đối chiếu tại Bảng 6.1."
     )
     cap.add_caption(doc, "Bảng", 6, "Ma trận đối chiếu mức độ hoàn thành các hạng mục của Đề tài 22")
-    _add_bw_table(
+    _add_cs102_table(
         doc,
         ["Hạng mục yêu cầu", "Tiêu chuẩn kiểm chứng", "Kết quả đạt được"],
         [
@@ -2016,7 +2147,7 @@ def build_report(output_docx: Path) -> None:
             ["F05 – Streaming & UI", "Window 5p event_time, Watermark 10p, Checkpoint idempotent, UTC+7.", "Đạt (6/6 pytest PASSED, Benchmark 100 vs 300 ev/s, UI 5 Tab)."],
         ],
         col_widths_cm=[3.6, 6.4, 6.5],
-        font_size_pt=11.0,
+        font_size_pt=11.5,
     )
 
     doc.add_paragraph("Những hạn chế", style="Heading 2")
@@ -2063,7 +2194,7 @@ def build_report(output_docx: Path) -> None:
     _attach_footnotes_part(doc, footnotes)
     output_docx.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(output_docx))
-    print(f"[OK] Da xuat Bao cao KLTN+CS102 (100% Times New Roman 13pt) tai: {output_docx}")
+    print(f"[OK] Da xuat Bao cao KLTN+CS102+CSDL (100% Times New Roman 13pt) tai: {output_docx}")
 
 
 if __name__ == "__main__":

@@ -267,14 +267,20 @@ def build_slides(out_pptx: Path) -> None:
     pm2.font.size = Pt(18)
     pm2.font.color.rgb = RGBColor(226, 232, 240)
 
-    tb_info = s1.shapes.add_textbox(Inches(0.85), Inches(5.85), Inches(11.8), Inches(1.4))
+    tb_info = s1.shapes.add_textbox(Inches(0.85), Inches(5.75), Inches(11.8), Inches(1.5))
     ti = tb_info.text_frame
     pi = ti.paragraphs[0]
-    pi.text = "Giảng viên hướng dẫn: Phan Thanh Toàn  |  Lớp học phần: 261IS33002  |  Nhóm 22"
+    pi.text = "Giảng viên hướng dẫn: Phan Thanh Toàn  |  Học phần: CS330 – Dữ liệu lớn"
     pi.font.name = FONT_NAME
     pi.font.size = Pt(15)
     pi.font.bold = True
     pi.font.color.rgb = WHITE
+    pi_grp = ti.add_paragraph()
+    pi_grp.text = "Lớp học phần: 261IS33002  |  Nhóm thực hiện: Nhóm 22"
+    pi_grp.font.name = FONT_NAME
+    pi_grp.font.size = Pt(14.5)
+    pi_grp.font.bold = True
+    pi_grp.font.color.rgb = RGBColor(226, 232, 240)
     pi_sv = ti.add_paragraph()
     pi_sv.text = "Sinh viên thực hiện: Lê Hải Nam – MSV: A50403  |  Hà Nội – 2026"
     pi_sv.font.name = FONT_NAME
