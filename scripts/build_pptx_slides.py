@@ -267,19 +267,19 @@ def build_slides(out_pptx: Path) -> None:
     pm2.font.size = Pt(18)
     pm2.font.color.rgb = RGBColor(226, 232, 240)
 
-    tb_info = s1.shapes.add_textbox(Inches(0.85), Inches(6.05), Inches(11.8), Inches(1.2))
+    tb_info = s1.shapes.add_textbox(Inches(0.85), Inches(5.85), Inches(11.8), Inches(1.4))
     ti = tb_info.text_frame
     pi = ti.paragraphs[0]
-    pi.text = "Lớp học phần: 261IS33002  |  Nhóm thực hiện: Nhóm 22  |  Sinh viên: Lê Hải Nam – MSV: A50403"
+    pi.text = "Giảng viên hướng dẫn: Phan Thanh Toàn  |  Lớp học phần: 261IS33002  |  Nhóm 22"
     pi.font.name = FONT_NAME
     pi.font.size = Pt(15)
     pi.font.bold = True
     pi.font.color.rgb = WHITE
-    pi2 = ti.add_paragraph()
-    pi2.text = "Hà Nội – 2026"
-    pi2.font.name = FONT_NAME
-    pi2.font.size = Pt(13)
-    pi2.font.color.rgb = RGBColor(203, 213, 225)
+    pi_sv = ti.add_paragraph()
+    pi_sv.text = "Sinh viên thực hiện: Lê Hải Nam – MSV: A50403  |  Hà Nội – 2026"
+    pi_sv.font.name = FONT_NAME
+    pi_sv.font.size = Pt(13.5)
+    pi_sv.font.color.rgb = RGBColor(203, 213, 225)
 
     # --------------------------------------------------------------------------
     # Slide 2: Bối cảnh, Tác nhân & Use Case
